@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>리모델링 얼마? — 도면 넣고 수리비·리모델링 견적</title><meta name="description" content="평면도 이미지·DXF를 올리거나 면적·준공 연도만 넣으면 리모델링·수리비를 최소·보통·전체 범위로 가늠하고 견적서·견적요청서를 만듭니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE  현장 실무 도구: 짧은 안내, 숫자는 크게, 버튼은 손가락 크기
+   IDEA   트레이싱지를 평면도 위에 덮고 색연필로 방·창·문을 따라 그리는 견적 작업
+   PICTURE 도면 편집 화면 자체 — 반투명 색 사각형(방), 파란 선(창), 붉은 점(문)
+   COLOUR 흰 종이 + 먹색, 오크 갈색 강조, 방 종류별 옅은 색, 창 파랑·문 빨강
+   TYPE   Noto Sans KR 800/400 / LAYOUT 상단 단계 탭, 편집 화면은 도면 왼쪽·목록 오른쪽, 휴대폰은 위아래 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15191c);--paper:light-dark(#f6f4f0,#1e2327);--ink:light-dark(#1b2a33,#e9ecee);--mute:light-dark(#5d6d77,#9fb0ba);--line:light-dark(#d9dee2,#35424c);--oak:light-dark(#9a6534,#d6a06a);--ok:light-dark(#2f7d4f,#6fcf97);--warn:light-dark(#b4561f,#f0a36b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}.qres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}@media(max-width:700px){.qres{grid-template-columns:minmax(0,1fr)}}button.qcard{flex-direction:column;align-items:flex-start;gap:2px;text-align:left;position:relative;overflow:hidden;min-height:112px;padding:12px 14px;background:var(--paper);border:2px solid transparent;color:var(--ink)}button.qcard b{font-size:clamp(24px,3.4vw,34px);font-weight:800;line-height:1.1}button.qcard.on{border-color:var(--oak);background:var(--bg);color:var(--ink)}button.qcard i{position:absolute;left:0;bottom:0;height:5px;background:var(--oak)}.qc{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.qc .seg button{min-height:36px;padding:4px 10px;font-size:14px}#adjGrp label{display:flex;align-items:center;justify-content:space-between;gap:6px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:12px;padding:8px max(3vw,12px);flex-wrap:wrap}.top h1{font-size:18px;font-weight:800;margin:0}
+.top select{width:auto;max-width:240px}.top .st{margin-left:auto;font-size:13px;color:var(--mute)}
+nav{display:flex;gap:2px;padding:0 max(3vw,12px);overflow-x:auto}nav a{flex:none;padding:9px 13px;color:var(--mute);text-decoration:none;font-weight:700;border-bottom:3px solid transparent;font-size:15px}nav a.on{color:var(--ink);border-color:var(--oak)}
+main{max-width:1320px;margin:0 auto;padding:18px max(3vw,12px) 80px}section{display:none}section.on{display:block}
+h2{font-size:28px;line-height:1.1;margin:4px 0 6px;font-weight:800;text-wrap:balance}h3{font-size:18px;margin:22px 0 8px}p.lead{color:var(--mute);margin:0 0 14px;max-width:75ch}
+.card{background:var(--paper);border-radius:12px;padding:14px 16px}.note{font-size:13px;color:var(--mute)}.warn{color:var(--warn);font-weight:700}
+.big{font-size:clamp(32px,6vw,50px);font-weight:800;line-height:1.05;white-space:nowrap}.big small{font-size:18px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:15px}.kv b{font-weight:500;color:var(--mute)}.kv span{text-align:right;font-variant-numeric:tabular-nums}
+.g2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}@media(max-width:900px){.g2{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:6px 5px;text-align:left;vertical-align:middle}th{font-size:13px;color:var(--mute);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}tr.g td{background:var(--paper);font-weight:800;font-size:13px;color:var(--oak)}tr.offr td{opacity:.4}tr.sel td{background:color-mix(in srgb,var(--oak) 14%,transparent)}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-height:40px;width:100%}
+input.num{text-align:right;width:6.4em}input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--oak)}input.set{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,var(--bg))}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--oak) 55%,transparent);outline-offset:1px}
+button,.btn{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.on{background:var(--oak);color:#fff;border-color:var(--oak)}button.del{color:var(--warn)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.tools{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:96px;z-index:10;background:var(--bg);padding:6px 0}
+.view{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;max-height:74vh}
+.stage{position:relative;width:100%}.stage img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.stage.draw svg{touch-action:none;cursor:crosshair}.stage svg [data-k],.stage svg .hd{touch-action:none}.stage:not(.draw) svg [data-k]{cursor:move}.stage svg .hd{cursor:pointer}
+.empty{padding:40px 20px;text-align:center;color:#5d6d77}
+.lab{font:800 13px "Noto Sans KR",sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px;fill:#1b2a33;pointer-events:none}
+.side{display:grid;gap:12px}.side .card{padding:12px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.steps a{display:block;text-decoration:none;color:inherit;background:var(--paper);border-radius:12px;padding:12px}.steps b{display:block}.steps span{font-size:13px;color:var(--mute)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:5px 12px;font-size:14px;cursor:pointer}.chips label:has(input:checked){border-color:var(--oak);background:color-mix(in srgb,var(--oak) 12%,transparent)}
+.chips input{width:18px;height:18px}
+.doc{background:#fff;color:#1b2a33;border:1px solid var(--line);border-radius:10px;padding:22px;font-size:14px}.doc h1{font-size:21px;margin:0}.doc h2{font-size:15px;margin:16px 0 6px;border-bottom:2px solid #1b2a33}.doc td,.doc th{border:1px solid #b9c2c8;color:#1b2a33;padding:4px 6px}.doc th{background:#eef1f3}
+.scroll{overflow-x:auto}.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){h2{font-size:24px}.tools{top:92px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mute);font-size:12px}.stack td:empty{display:none}.stack tr.g{display:block}.stack tr.g td{padding-inline-start:6px}.stack tr.g td::before{display:none}}
+.ai-only{display:none!important}</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+<header><div class="top"><h1>리모델링 얼마?</h1><select id="pSel" aria-label="프로젝트"></select><span class="st" id="save">이 기기에 저장됨</span></div>
+<nav id="nav"><a href="#projects">프로젝트</a><a href="#quick">빠른 수리비</a><a href="#plan">1 도면</a><a href="#qty">2 물량</a><a href="#estimate">3 견적</a><a href="#rfq">4 견적요청서</a><a href="#quote">5 견적서</a><a href="#prices">단가표</a></nav></header>
+<main>
+<section id="projects"><h2>도면을 올리고, 방을 따라 그리면 견적이 나옵니다</h2>
+<p class="lead">평면도 이미지(네이버·분양 평면도, 사진)를 올리고 치수 하나로 축척을 맞춘 뒤, 방·창·문을 그리면 바닥·벽·천장 면적과 창·문 수량을 계산하고 공사 범위와 등급에 맞춰 개략 견적과 견적요청서를 만듭니다.</p>
+<div class="steps"><a href="#plan"><b>1 도면</b><span>업로드 → 축척 → 방·창·문 그리기</span></a><a href="#qty"><b>2 물량</b><span>면적·개수 자동 계산</span></a><a href="#estimate"><b>3 견적</b><span>범위·등급 선택, 단가 수정</span></a><a href="#rfq"><b>4 견적요청서</b><span>업체에 보낼 문서</span></a></div>
+<div class="g2"><div class="card"><b>프로젝트</b><div class="scroll"><table id="tProj" class="stack"></table></div>
+<div class="row"><button class="pri" id="bNew">+ 새 프로젝트</button><button id="bEx">예시 (아파트 34평형) 불러오기</button></div></div>
+<div class="card"><b>작업 파일</b><p class="note">다른 기기·다른 사람에게 넘길 때 프로젝트를 파일(JSON)로 내보내고 불러옵니다. 도면 이미지도 함께 들어 있습니다.</p>
+<div class="row"><button id="bExp">현재 프로젝트 내보내기</button><label class="btn">불러오기<input type="file" id="fImp" accept=".json,application/json" hidden></label></div>
+<p class="note">견적은 공개 자료(표준시장단가, 업체·플랫폼 게시가)로 만든 개략 단가입니다. 계약 전 실측과 업체 견적이 필요합니다.</p></div></div></section>
+
+<section id="quick"><h2>빠른 수리비 — 내부를 못 봐도 범위부터</h2>
+<p class="lead">전용면적과 준공 연도(건축물대장·경매 정보의 사용승인일)만으로 수리비를 최소·보통·전체 세 단계 범위로 보여 줍니다. 오래된 집일수록 샷시·배관·보일러·전기를 자동으로 넣습니다. 사진이 있으면 항목 상태를 고르거나 AI 사진 판독으로 범위를 좁힙니다.</p>
+<div class="row"><button class="pri" id="qNew">+ 새 경매 물건</button><span class="note" id="qAge"></span></div>
+<div class="qres" id="qRes"></div><p class="note" id="qWarn"></p>
+<div class="g2" style="margin-top:6px"><div class="card"><b>물건 정보</b><div id="qIn" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px"></div></div>
+<div class="card"><b>항목별 상태</b><p class="note">자동 = 준공 연도로 판단 · 양호 = 수리비에서 뺌 · 교체 = 보통·전체에 넣음</p><div id="qCond"></div>
+<div class="ai-only" style="margin-top:14px"><b>사진으로 판정</b><p class="note">경매 사이트·감정평가서·매물 사진(내부·외부)을 고르면 AI가 항목 상태를 판정합니다 (claude.ai에서 열었을 때).</p>
+<div class="row"><input type="file" id="qPh" accept="image/*" multiple style="max-width:280px"><button id="qAi" hidden>AI 사진 판독</button></div><p class="note" id="qAiMsg"></p><ul id="qNotes" class="note"></ul></div></div></div>
+<h3>시나리오 내역</h3><div class="row"><button id="qCsv">세 시나리오 CSV 내려받기</button><a class="btn" href="#plan">도면으로 정밀 견적 →</a></div><div class="scroll"><table id="qTab" class="stack"></table></div>
+<p class="note">개략 범위입니다. 수량은 전용면적에서 비율로 추정했고(벽 = 실 면적 × 2.4, 창 = 전용 × 0.24 등), 단가는 단가표를 따릅니다. 실제 공사비는 현장 확인과 업체 견적으로 확정하세요.</p></section>
+<section id="plan"><h2 id="planT">도면</h2>
+<div class="tools" id="tools"><label class="btn">도면 이미지<input type="file" id="fImg" accept="image/*" hidden></label><label class="btn">DXF 도면<input type="file" id="fDxf" accept=".dxf" hidden></label><button id="bAI" hidden>AI 자동 인식</button><button id="bUndo" hidden>가져오기 되돌리기</button>
+<button data-t="sel">선택</button><button data-t="scale">① 축척</button><button data-t="room">② 방</button><button data-t="poly">②′ ㄱ자 방</button><button data-t="win">③ 창</button><button data-t="door">④ 문</button><button id="hUndo" aria-label="되돌리기 (Ctrl+Z)" title="되돌리기 (Ctrl+Z)">↶</button><button id="hRedo" aria-label="다시 (Ctrl+Y)" title="다시 (Ctrl+Y)">↷</button>
+<button data-z="-1" aria-label="축소">－</button><button data-z="1" aria-label="확대">＋</button></div>
+<div class="g2"><div><div class="view" id="view"><div class="stage" id="stage"><img id="img" alt="평면도"><svg id="svg"></svg></div><div class="empty" id="empty">도면 이미지를 올려 주세요 (JPG·PNG). 휴대폰 사진도 됩니다.</div></div>
+<p class="note" id="hint"></p></div>
+<div class="side"><div class="card" id="panel"></div><div class="card"><b>천장고</b><div class="row"><input class="num" id="ch" inputmode="numeric"> mm</div></div>
+<div class="card"><b>방 <span id="nR"></span></b><div class="scroll"><table id="tRooms" class="stack"></table></div></div>
+<div class="card"><b>창 <span id="nW"></span></b><div class="scroll"><table id="tWins" class="stack"></table></div></div>
+<div class="card"><b>문 <span id="nD"></span></b><div class="scroll"><table id="tDoors" class="stack"></table></div></div></div></div></section>
+
+<section id="qty"><h2>물량</h2><p class="lead">그린 도면에서 자동 계산한 값입니다. 오른쪽 칸에 값을 넣으면 그 값이 우선합니다.</p>
+<div class="g2"><div class="scroll"><table id="tQty" class="stack"></table></div><div class="card"><b>실별 면적</b><div class="scroll"><table id="tRA" class="stack"></table></div></div></div></section>
+
+<section id="estimate"><h2 id="eT">견적</h2>
+<div class="g2"><div class="card"><div class="note">총공사비 (부가세 포함)</div><div class="big" id="eTot"></div><div class="kv" id="eKv" style="margin-top:8px"></div></div>
+<div class="card"><b>공사 범위</b><div class="row" id="preset"></div><div class="chips" id="cats"></div>
+<b style="display:block;margin-top:10px">등급</b><div class="row" id="grade"></div>
+<div class="row"><label>관리·이윤 %<input class="num" id="rMg" inputmode="decimal"></label><label>예비비 %<input class="num" id="rCt" inputmode="decimal"></label></div></div></div>
+<div class="row"><button id="bCsv">견적 CSV 내려받기</button><button id="bClr">수량·단가 수정 지우기</button><button id="bAdd">+ 항목 추가</button></div>
+<div class="scroll"><table id="tEst" class="stack"></table></div>
+<p class="note">근거: A 표준시장단가(2025 상반기, 2026 보정), C 업체·플랫폼 게시가, D 추정(업체 견적 필수), 단가표에서 고친 단가는 그 메모. 수량을 고친 칸은 초록색입니다.</p>
+<h3>업체 견적 비교</h3><p class="note">받은 견적서의 단가(공급가액)를 업체별로 넣으면 우리 개략 견적과 나란히 비교합니다. 가장 싼 단가는 초록색입니다. 마음에 드는 업체 단가는 단가표에 반영해 다음 프로젝트부터 씁니다.</p>
+<div class="row"><input id="vName" placeholder="업체 이름" style="max-width:220px"><button id="vAdd">+ 업체 추가</button></div>
+<div class="scroll"><table id="tVen" class="stack"></table></div></section>
+<section id="quote"><h2>견적서</h2><p class="lead">고객에게 드리는 견적서입니다. 공종별 집계, 내역, 공사 기간·공정표, 별도 항목이 들어갑니다. 엑셀 파일이나 인쇄용 파일(브라우저에서 열어 인쇄 → PDF로 저장)로 내려받습니다.</p>
+<div class="g2"><div class="card"><b>견적 정보 (이 프로젝트)</b><div id="qInfo" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:6px"></div></div>
+<div class="card"><b>공급자 (우리 회사 — 모든 견적서 공통)</b><div id="qCo" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:6px"></div></div></div>
+<div class="card" style="margin-top:12px"><b>견적 조건·유의사항</b><textarea id="qCond" rows="5" style="width:100%;font:inherit;font-size:15px;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)"></textarea></div>
+<div class="row"><button class="pri" id="qXlsx">엑셀 견적서 내려받기</button><button id="qHtml">인쇄용 견적서 내려받기</button><button id="qCopy">본문 복사</button><span class="note" id="qNote"></span></div>
+<div class="doc" id="qDoc"></div></section>
+<section id="prices"><h2>단가표</h2><p class="lead">모든 프로젝트에 쓰는 기준 단가입니다(공급가액, 원). 등급별 단가를 고치면 바로 모든 견적에 반영됩니다. 고친 칸은 초록색이고, '기본값'으로 처음 단가로 돌아갑니다. 프로젝트 견적 화면에서 고친 단가는 그 프로젝트에만 적용됩니다.</p>
+<div class="g2"><div class="card"><b>보정</b><p class="note">지역·현장 규모·물가에 따라 단가를 한꺼번에 올리거나 내립니다. 예: 지방 −5, 소규모 현장 +10, 물가 상승 +3.</p>
+<div class="row"><label>전체 %<input class="num" id="adjAll" inputmode="decimal"></label></div><div id="adjGrp" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px"></div></div>
+<div class="card"><b>단가표 파일</b><p class="note">다른 기기·직원과 같은 단가를 쓰려면 단가표를 파일로 내보내고 불러옵니다.</p>
+<div class="row"><button id="bkExp">단가표 내보내기</button><label class="btn">불러오기<input type="file" id="bkImp" accept=".json,application/json" hidden></label><button id="bkCsv">CSV 내려받기</button><button class="del" id="bkReset">전체 기본값으로</button></div>
+<p class="note" id="bkStat"></p></div></div>
+<div class="scroll"><table id="tBook" class="stack"></table></div></section>
+
+<section id="rfq"><h2>견적요청서</h2><p class="lead">업체가 단가를 적어 돌려보내는 문서입니다. 우리 추정 단가는 넣지 않습니다. 내려받은 HTML을 브라우저에서 열어 인쇄하거나 PDF로 저장하세요.</p>
+<div class="card" id="info" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px"></div>
+<div class="row"><button class="pri" id="bDoc">견적요청서 내려받기 (HTML)</button><button id="bCopy">본문 복사</button></div><div class="doc" id="doc"></div></section>
+</main><footer style="max-width:1320px;margin:0 auto;padding:18px max(3vw,12px) 40px;font-size:13px;color:var(--mute);border-top:1px solid var(--line)">
+<p><b>리모델링 얼마?</b> — 도면과 면적으로 리모델링·수리비를 가늠하는 개략 견적 도구입니다.</p>
+<p>견적은 공개 자료(표준시장단가, 업체·플랫폼 게시가)와 추정으로 만든 <b>참고용 개략값</b>이며 실제 공사비와 다를 수 있습니다. 계약 전 현장 실측과 업체 견적으로 확인하세요. 구조·설비·인허가는 전문가 확인이 필요합니다.</p>
+<p>입력한 정보와 올린 도면은 <b>이 브라우저 안에만 저장</b>되고 서버로 보내지 않습니다. 브라우저 기록을 지우면 사라지니 '작업 파일 내보내기'로 보관하세요.</p></footer><div class="toast" id="toast"></div>
+<script>
+{
+const EX={"id": "example", "name": "예시 — 아파트 34평형 (복원 도면)", "img": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABzYAAAVICAIAAABJDKsfAABGTklEQVR42uzde5DV9X3/8dfigUUElKt4QSkKalh00VXsaNUWirEX0eBQxWh0kkmMl1ZrYtLJrU1ttDqxaWNMw1SbCmKiooAWudmpNwy4xlUWRBYJCMglpKgorNzO74/zkyHcXGDBvTwef2Q2Zw/r7uf7PV92nrzP51tWLBYDAAAAAMCnoY0lAAAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAgEi0AAAAAACRaAEAAAAAiEQLAAAAABCJFgAAAACASLQAAAAAAJFoAQAAAACIRAsAAAAAEIkWAAAAACASLQAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAACNq3BAv/pXvvKVJD/72c92+LgRv+xB+/6b0bfd1Kxbt+7555+fM2fOypUr6+vr27dv36tXr4EDB/7RH/1Rp06dWsASHdBve9OmTTfeeOOev36TWrcPP/xwxowZr7322po1a4rFYo8ePSorK4cOHdqhQ4ftn/bRRx/99V//dVM+3DfccMPmzZv/7d/+rby8vJmePAAAAEBadqJ99913J06cOHfu3Pr6+iOPPHLIkCGDBw8uKytLk09pe9bwVvKJX635ZpeGZKO1a9d+85vf7NGjx+23376Hp9XW1j7wwAMffvjhtkfWr1+/aNGiRYsWzZgx49prrx04cGCzO09aRlA7EHHw7bffvvfee997771tjyxfvnz58uUvvvjiTTfddOyxxx6gb7KJhM7GvcIAAAAAkWj3YM2aNXfeeee6devycZf5z//8z+XLl48YMSJmyvjYkiVL7rvvvi1btvTp0+fCCy88/vjjO3fu/P777y9ZsmTq1KmLFy/+6U9/etttt/Xp0ycHK5BFJkuSbHvxfvjhh4cddlgaaX621Gf79et38cUXlw7r4sWLJ06cuHDhwnvvvfe73/3uDrO0afJFvjTq6xQCAAAA0tQS7c9//vN169b17dt31KhRvXr1Wrly5bhx46ZNmzZgwICTTz65yf60B6Kq7PJrNrwVtmwTJ07csmXLOeecc9VVV22bsO7WrVu3bt0GDRr04IMPzpw5c9KkSburYE3wbGn0I7t06dJ//ud/7tmz5ze/+c127drt4T+x8+P7cz7X1NTk4zHnwYMHN8rPMmPGjPfee69///633HJLmzb/f5/r/v37/+3f/u0999yzcOHCGTNmXHzxxS34hN/+iBSLxeuuuy7Jv//7v+/V2wtGjx79yiuvfOlLXzrzzDNdQwAAACAS7S699dZbdXV1nTp1uummm0ozcb17977pppu++93vTps2rSkn2iQ333zzhg0bTjvttOuvv37bgz/5yU9ef/31Dh06/Mu//EsjNrjmHmr3//t/6623klx66aU7J6qysrJLL7105syZpeekaYf4A3Rk6+vrf/rTn5a+YKnPHhxr1qyZOHFi6eMJEyZ85jOf2WFT4OxH9r344ou39dmSQw45ZPjw4T/84Q9ramr2LdEe0JfSLk+YJUuW/OAHP0hy2223nXDCCdmnmeLSB++///7hhx/e8D84atSoBQsWjBs3rl+/fkcccYS/pQAAACASbXYTYs4999zt37PcoUOHc845Z8qUKU28S3br1m3ZsmUbN27c/sHS/+3WrZsT4kAoFosWYZeeeOKJ3/3ud5/73OeOPPLI7L4Yll5T99133yGHHJLGmNu977771q1bd955523evHnmzJk/+tGPbrjhhq5du+7nV/7tb3+bZJfbVpQeLD2h6du4cePDDz9c+vjhhx++9dZbDz300Oz9Lh+lD+bPn79tTrkhl8eOHTteccUVo0ePHjNmzE033eRlAgAAAJFod7Z48eIkO0/LnnzyyVOmTNmf7+ajjz4qfbBhw4Z9aCJpjES7fSDbz9y8Q2trdkO1Dbld2J6/woknnlhbW/vEE09cffXVOwzSFovF8ePHl56T5vx+9n0+sqtWrXruuee6du06ZMiQhjx/h9HU7NPQ7pQpU6ZPn7558+bzzjvviiuuKBaLmzZtevnll2+//fZLLrnk3HPP3f//yi6LfOnBfb6dYANvF9YoVq9eff/99y9evLhbt25bt25dunTpXXfdde211x533HF79XWqq6tLHzzzzDNnnXXWXv3sp59+eq9evWpra5cuXdq7d29/UQEAAEAk2uyUMJJsP/dX0qtXryRt2rQpvXc7e99Ntt0Ifs2aNQcoTJQ67LYWHFO0B9Lw4cPnz58/c+bMFStWDBs27Pjjjz/88MPfe++9bbcLKxQKw4cPb52LM3Xq1K1btw4dOrRQ2NPLcPPmzaUPtm7dum9TtFu2bFm4cOGrr7760ksv1dfXd+rU6fLLL6+qqip99ktf+lK/fv0ef/zxhx56aPLkyeeee+7AgQOPO+64fcipPXv2XL58+aJFi3b+95vf/OY3SXr06NGUj8i77747ffr0Z599dtOmTT179rzxxhvLysp+8pOfvPPOO3fccceZZ575p3/6pw28Lq1evXr27Nnl5eVdunRZsmTJ9OnThw0blt2PSGenbUCGDh06duzYadOmffGLX3QlAQAAgEi0O1i/fn2Sjh07Zqf352b/3tX+9ttvlz548803D2ii3WGKtlRsS59yp6803mTicccdd/31199///2/+c1vdo5Thx122Be/+MW9HU5sGTZu3Pjyyy8XCoU//MM/zCd1w20f7MO/IvzHf/zHr3/96y1btiTp3Lnzn/3Zn51//vnt27ff/jnnn39+ZWXlU089NXPmzCeffPLJJ59s165dZWXl3sbBysrK5cuXP/nkk/37999+GnfLli2lrW8HDRrU1A7Ehx9+uGrVqkWLFtXW1s6fP79YLLZp02bIkCHDhw8vLy9P8u1vf/vJJ5985plnZs2aNWvWrKOPPnrgwIEnnXRS7969O3fuvMuvuXXr1v/6r//avHnzhRdeOGDAgLvvvvuJJ57o2rXrtizeEGefffajjz5aXV19xRVXbL+lDAAAABCJNsmmTZuS7Dz6t+dhwIaYM2dOkrKysl/96ldDhw7NwUq0pf/bvXv3NMmbSjVrAwYM+P73v//888+//vrrK1eurK+vb9++fa9evQYOHHjeeeftHPrTOuL13LlzN27cWFFR8Yn1bcGCBaUP6urq9iHRDh069K233jr55JMHDBhw2mmntW3bdpdPO/zww6+88srhw4dXV1fPmTNnyZIlF1xwwd7+t4YMGfLCCy8sXLjwnnvuufjii0v7zy5evHjChAmLFi3q1q1bA7d0OJgvpTFjxrz66qulj9u3b3/uuef+yZ/8yfbr3LZt28997nN//Md//D//8z8vvPDCO++8884770ydOvXUU0+94YYbsqstHcaOHbtw4cIjjzzywgsvLC8vv+yyyx599NH7779/7dq1Q4cObeB4ctu2bU844YR58+YtXLjw1FNPdSUBAACASLT5/XawcePGzZs375B7Su/I3ucp2vr6+tdeey3JkCFDZsyYMXfu3AEDBjT6D1zqsHuYom3EvWibr929HfsTtwTNbm5/dNFFF1100UVeb9vU1dUlOemkkz7xmS+99FLpgxdeeOHss8/e2/9Qnz597rjjjoYfqQsuuGAf4mw+Hou+8cYb77333rq6uh/+8Ifbf6pr16433njjAdpgen9cfvnly5Yt69u378CBAwcOHLjDfPE2Xbp0GTFixF/8xV/U1NTMnTu3rq5u5MiR2dVw9JgxY2bPnt2uXbvrrruuNIc7dOjQDz/8cPLkyY899thrr712ySWXNHD/5f79+8+bN6+urk6iBQAAgEi0O+jQocPGjRs/+OCDLl26bP/4Bx98sD/fyrPPPrthw4bu3buPGDHirbfeevTRR/v377+7ob80h71om/vtwtKi92fYt9zcWEd26dKlST5xk4e6uroFCxZUVVVVV1fX1dXNmzfvM5/5TFNe/OOOO+573/vejBkzampq1qxZk6RHjx6DBg0aMmTIvr1bf38OU0McccQRt99+ewOfXF5ePnjw4MGDB+/ys/PmzfvFL36xatWqQqHw5S9/+eijj852mzIfccQRv/jFL+rq6mbMmNHARNu3b998vI0vAAAAEIk2v39ToHfffXfVqlU7JNqVK1fu8/fx/vvvP/3000lGjBjRpk2bkSNH3nXXXY888siVV16ZA1DutmzZsnNWu/nmm5Mcdthh99xzTyvczaAhP8ien7N9TbvllltKexY3ROfOne++++6Wt5vBHmzLl9njjcIeeuihHj16XHvttatWrVq6dOnDDz/8rW99a3eTnk3EYYcdNnz48FZ4F7jnn39+1apVbdu2/fKXvzxw4MAdPnv++ef36dPnl7/85eWXX97w10X2+5++AAAAgLTIRPsHf/AHCxYsmD9//g73bZ8/f372qW2Vdm/csGHDoEGDTj/99CR9+/YdOnTo9OnTu3Xr9tnPfvZgrsgOA7bsm549ey5ZsuSQQw455JBDCoVC27ZtS/+7YsWKJP369dv4sfr6+tLuxmli+zMcUKXutueteMeNG7dixYrrrruuUChcc801d9555+rVqx944IHrrrtu+5tx5UBW5gO3dOXl5Z/6cWnc9Rk1atS6detGjRq1/fzs9o4//vjbbrste7NDiEQLAAAAkWizm/u2T5069YUXXhg2bNi2Ny+vX7/+xRdf3LdvYtKkSa+99lrPnj2vuuqqbQ9eeumlS5YseeKJJ+rr64cPH97Ae+zkIMamAxqYGn2E8xO/28b9cf7u7/5uDz/X1772tTSrrXgbXWnj5j3s4/HUU0+9+OKLp59++qBBg5Ice+yxV1999QMPPPDaa6+NHj362muvLe1zmuZ/O7XdhfUmfgR31qlTp304sffwrZaurg2fRgcAAADSehJt3759+/fvv2DBgh//+MejRo066qijVqxYMW7cuHXr1u1wl/OGpJannnpq8uTJpRsNHXbYYdseP+SQQ6677ro777zz6aeffvvtt6+66qod9lXYf++///6sWbPeeOONlStXfvDBBxs3bmzXrl3Hjh2POuqoU045ZfDgwU1w+jKtct/Ylqd9+/br16/fsGHD9ud8Pq63jz766P/+7/9269bt85///LbHzzrrrI0bN44dO/bVV19dsWLFX/3VX33ivrR7PoGb7IhxmkaL3//12bRp0yuvvDJ37tx33nnn//7v/zZu3FgsFsvLy7t27Xr00UcPGDDgjDPO2EOmr6+vT9KUWzwAAACQTyvRJrnmmmvuuOOORYsWbX+nne7du19xxRV79XUefPDBF198sdRnjzzyyOy0qeXf/M3f/OhHP5o7d+7Pf/7zW265pRF/8mefffaxxx4r3Sgs2+1y8NFHH/3ud7+rra2dNGnSZZdddt5556VhnbFxU9enGM72Npu24MZ34CJmx44d169f/8EHH+yQaN94443HHnts2bJl7du3/+pXv7rDZ88999xCoTB27NiVK1c+//zzTfbWYQ1csd2daS2jLP/6178u/cPVDo+vX79+/fr1y5Ytmz179mOPPXbllVeWBqWzT7thAAAAAGm1ibZbt27f/va3J06cWFtbu2HDhi5dulRWVg4bNqxTp0579XXOO++8FStWXHPNNTv32Xycfb/xjW/cf//92++BsP9mzZo1bty4srKyqqqqqqqq3r17H3744YVCYdOmTe+///7bb789e/bsV1999aGHHmrfvv1ZZ53lRMmBCZ07PNh6hmo7duy4evXqdevW7XDmv/TSS8uWLSsvL7/++ut79+698x88++yze/fu/fDDD48aNcqp1WTV1NSMHj26WCyedNJJgwcP7tOnT5cuXUr3eauvr1+7du3ixYt/9atfLViw4Gc/+9lXv/rV0047becvUsq7Ei0AAABEot2dI4444gtf+MJ+/uf79OnzjW98I5+0w+PNN9/cuD/2008/neSqq64655xztn+8Xbt23bt37969++mnn/7888+PHTv26aefbqxE21ymTRv+fbbabQr2/8gee+yxixYtWrJkyYknnrj946NGjVq7du2IESP69Omzuz97zDHHNPHNfJ0YkyZNKhaLI0aMGDZsWHbaYbZDhw7HHHPMOeecM23atPHjx0+aNGmXiXbJkiWlU8VLDAAAACLRtjy//e1vk+y5vZ511lljx44tPZMclJq5D62zITVwz8/5VNL5SSed9Nxzz7355ptDhgzJ7+9Re+uttzpPmrvVq1cnOf/88/f8tPPPP3/8+PGrVq3a5WfffPPN0qliPQEAACASbcvTs2fPd955Z/bs2TtM0W5v9uzZSXr06OEsodH179+/rKysrq5u69atbdq0ieHiluXII49ctmzZs88+u/MU7faee+65JL169dr5U1u3bq2rqysrK5NoAQAAIBJti/TZz372gQceGDNmzLx5884888zevXt37ty5UChs3rz5vffeW7p0aWkv2iQXXXSRsyQ6YGPr3LlzRUXFnDlzXn755cGDBzuOLczw4cPvu+++8ePHz5kz5+yzz+7Tp0/Xrl3Ly8uTfPTRR6W9aGfNmjV//vyysrKLL75456/w8ssvr1+//tRTT93bDb4BAACASLTNwuDBgzds2DB+/Pjq6urq6updPqe8vPyyyy5r+Ea0Dd9/s3VOF+7V/qRNaokO0JG98MIL58yZM3369JaaaFvzK+LUU0/9yle+8tBDDy1YsGDBggXZfam/8sorTz311J0/NX369CR7HsIFAAAAItE2axdccMHpp58+a9asN954Y+XKlevWrdu0aVPbtm07dep01FFHnXLKKYMHDza/xoHTr1+/fv361dXVvf7667uMdDRrgwYNqqioeOWVV+bOnbt8+fK1a9d+9NFHScrLy7t06XLMMccMGDDgjDPOaNu27c5/9vXXX1+6dGnpDLGSAAAA0OKVFYtFqwCfijVr1vzjP/5j+/btv/e973Xo0MGCkGT9+vX/8A//UF9f/53vfKd79+4WBAAAAFq8NpYAPi3du3cfNWrUu+++O27cOKtByUMPPfTuu++OGjVKnwUAAICYogUAAAAAIKZoAQAAAAAi0QIAAAAAEIkWAAAAACASLQAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAACRaAEAAAAAItECAAAAABCJFgAAAAAgEi0AAAAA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AAAi0QIAAAAARKIFAAAAAIhECwAAAABAJFoAAAAAgEi0AAAAAABEogUAAAAAiEQLAAAAAEAkWgAAAACASLQAAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAABAJFoAAAAAgEi0AAAAAACRaAEAAAAAiEQLAAAAABCJFgAAAACASLQAAAAAAJFoAQAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAgEi0AAAAAACRaAEAAAAAkGgBAAAAACLRAgAAAABEogUAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAAAgEi0AAAAAQCRaAAAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAACLRAgAAAABEogUAAAAAiEQLAAAAAEAkWgAAAACASLQAAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAABAJFoAAAAAgEi0AAAAAABEogUAAAAAiEQLAAAAAEAkWgAAAACASLQAAAAAAJFoAQAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAgEi0AAAAAACRaAEAAAAAiEQLAAAAABCJFgAAAACASLQAAAAAAJFoAQAAAACQaAEAAAAAItECAAAAAESiBQAAAAAgEi0AAAAAQCRaAAAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAACLRAgAAAABEogUAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAABAJFoAAAAAgEi0AAAAAABEogUAAAAAiEQLAAAAAEAkWgAAAACASLQAAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAgEi0AAAAAACRaAEAAAAAiEQLAAAAABCJFgAAAACASLQAAAAAAJFoAQAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAIBItAAAAAACRaAEAAAAAItECAAAAABCJFgAAAAAgEi0AAAAAAJFoAQAAAAAi0QIAAAAAEIkWAAAAACASLQAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAAAgEi0AAAAAQCRaAAAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAACLRAgAAAABEogUAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAABAJFoAAAAAgEi0AAAAAABEogUAAAAAiEQLAAAAAEAkWgAAAACASLQAAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAgEi0AAAAAACRaAEAAAAAiEQLAAAAABCJFgAAAACASLQAAAAAAJFoAQAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAACRaAEAAAAAItECAAAAABCJFgAAAAAgEi0AAAAAAJFoAQAAAAAi0QIAAAAAEIkWAAAAACASLQAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAAAgEi0AAAAAQCRaAAAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAACLRAgAAAABEogUAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAABAJFoAAAAAgEi0AAAAAABEogUAAAAAiEQLAAAAAEAkWgAAAACASLQAAAAAAESiBQAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAgEi0AAAAAACRaAEAAAAAiEQLAAAAABCJFgAAAACASLQAAAAAAJFoAQAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAACRaAEAAAAAItECAAAAABCJFgAAAAAgEi0AAAAAAJFoAQAAAAAi0QIAAAAAEIkWAAAAACASLQAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAADgAClYAgAAADjIKiqrLAIAMUULAAAAABBTtAAAAEDzVVtTbRGIyXGIKVoAAAAAgEi0AAAAAADERgcAAADAgVR5ydeTfP7vf2kpaMipUjPhbksBMUULAAAAABBTtAAAAEBzVxqKdLsw4nZhEFO0AAAAAAAxRQsAAADEgCQAMUULAAAAABBTtAAAAMDvsXkrQEzoxxQtAAAAAEAkWgAAAACASLQAAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAABAJFoAAAAAgEi0AAAAAABEogUAAAAAiEQLAAAAAEAkWgAAAACASLQAAAAAAEi0AAAAAACRaAEAAAAAItECAAAAABCJFgAAAAAgEi0AAAAAAJFoAQAAAAAi0QIAAAAAEIkWAAAAACASLQAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAACRaAEAAAAAItECAAAAAESiBQAAAAAgEi0AAAAAQCRaAAAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAACLRAgAAAABEogUAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAAAgEi0AAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAABAJFoAAAAAgEi0AAAAAABEogUAAAAAiEQLAAAAAEAkWgAAAACASLQAAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAAAQiRYAAAAAgEi0AAAAAACRaAEAAAAAiEQLAAAAABCJFgAAAACASLQAAAAAAJFoAQAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAIBItAAAAAACRaAEAAAAAItECAAAAABCJFgAAAAAgEi0AAAAAAJFoAQAAAAAi0QIAAAAAEIkWAAAAACASLQAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAACRaAEAAAAAItECAAAAAESiBQAAAAAgEi0AAAAAQCRaAAAAAAAi0QIAAAAAtEgFSwAAAABA01FRWbXnJ9TWVFslYooWAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAgEi0AAAAAACRaAEAAAAAiEQLAAAAABCJFgAAAAAgEi0AAAAAAJFoAQAAAAAi0QIAAAAAEIkWAAAAACASLQAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAACRaAEAAAAAItECAAAAABCJFgAAAAAgEi0AAAAAAJFoAQAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAACLRAgAAAABEogUAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAAAgEi0AAAAAQCRaAAAAAAAi0QIAAAAARKIFAAAAAECiBQAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAALVzBEgAAAMBBVlFZZRHAKwhiihYAAAAAIKZoAQAAgOartqbaIpDmM/fqjDXXHFO0AAAAAABEogUAAAAAiEQLAAAAANA6lRWLxbSILS1sIwIANNYmWX6vAMAmjA1UecnXnQA0XM2Eu52xjm9sOhxTtAAAAAAATUbBEgAAAADZj6E5b0AhzWTY3BnrzQQxRQsAAAAAQCRaAAAAAIDY6AAAAACI9ziDM5aYogUAAAAAIKZoAQAAoKVztyIAYooWAAAAACASLQAAAABAJFoAAAAAACLRAgAAAABEogUAAAAAIBItAAAAAECLVGgxP0lFZZXDCQAAAADEFC0AAAAAAGlVU7StSm1NtUWI6W9wfXDdAAAAIKZoAQAAAACIRAsAAAAAEIkWAAAAAICGKSsWi7H1XvNRecnXLULLUzPhbouA6wOuG7GtMwBpRZvF+7sGgJiiBQAAAAD41BUsQZrh2JR/bo07s4Prg+sGAAAAMUULAAAAAEAkWgAAAACA2OiAeJcr4PoAAAAAxBQtAAAAAEBM0TYON8ABAGLSHAAAiClaAAAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAACLRAgAAAABEogUAAAAAIBItAAAAAEAkWgAAAACASLQAAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAABAJFoAAAAAgEi0AAAAAADspYIlAADYQUVllUUAAABiihYAAAAAIKZoAQBonWprqi0CEO88AICYogUAAAAAiEQLAAAAAEAkWgAAAACA5q+sWCxaBQAgNkzk91Ve8nWLADRczYS7LUJs9g1ATNECAAAAADQrBUsAAEB2MxBnyAuINygAQEzRAgAAAABEogUAAAAAIDY6AAAg3r8MAAAxRQsAAAAAwL4rKxaLVgEAAAAAIKZoAQAAAAAi0QIAAAAAEIkWAAAAACASLQAAAAAAkWgBAAAAACLRAgAAAAAQiRYAAAAAIBItAAAAAACRaAEAAAAAItECAAAAABCJFgAAAAAgEi0AAAAAAJFoAQAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAACLRAgAAAABEogUAAAAAIBItAAAAAEAkWgAAAAAAItECAAAAAESiBQAAAAAgEi0AAAAAQCRaAAAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAgEi0AAAAAABEogUAAAAAiEQLAAAAAEAkWgAAAACASLQAAAAAAESiBQAAAACIRAsAAAAAQCRaAAAAAIBItAAAAAAARKIFAAAAAIhECwAAAABAmnWiHTly5MiRIx02wFUCcAEBwF8uALSM660pWgAAAACASLQAAAAAAJFoAQAAAACIRAsAAAAAEIkWAAAAAIBItAAAAAAAkWgBAAAAAIhECwAAAAAQiRYAAAAAgEi0AAAAAACRaAEAAAAA+ARlxWKxGX27I0eOdMwAAAAAgB088sgjMUULAAAAAMBeKUQRB1qQ0qy9qwTgAgKAv1wAWtv1NvaiBQAAAAAgEi0AAAAAQCRaAAAAAAAi0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAgEi0AAAAAABEogUAAAAAiEQLAAAAAMCBVlYsFq0CAAAAAEBM0QIAAAAARKIFAAAAACASLQAAAABAJFoAAAAAABpdwRJw8L3xxhtPPPHEnDlzVq1aVV9f37t376FDh1511VXt27ff+cnPPffcI488Mn/+/A0bNhxzzDHDhg27+uqr27Vrd3CeCbhouGgALdXjjz/+gx/8IEl1dfUunzBv3rzHH3/8lVdeWb16dceOHU844YQvfOELgwcPdjkFaO6/M0+ePHn8+PFvvfXW5s2bTzjhhBEjRvzlX/5lWVmZ35nh01JWLBatAgdZVVXVzg+eeOKJo0eP7ty58/YP/uu//uuYMWN2eOYpp5wyevToQw899EA/E3DRcNEAWqrNmzePGDFi+fLl2VWiLRaLP/7xj8eOHbt169YdPrXDk11OAZrX78zFYvE73/nOlClTdnjmhRdeePvtt+9QaV3kITY6oAUbMGDA97///ccff3zmzJmTJ0/+1re+1blz54ULF953333bP+2///u/x4wZU15eftttt82YMePZZ5/9p3/6p86dO7/xxhv33HPPgX4m4KLhogGkRY/QlvrsLt17770PPvjgoYceesMNN5Quv0899dRdd9112mmnuZwCNOvfmSdMmDBlypTy8vKvfe1r06ZNmzZt2q233tquXbupU6c+9thjLvLwqSlCEzBt2rQzzjhj2LBh2x7ZtGnTn//5n59xxhnPPPPM9s+srq6uqqr6f+3dX2jW9R4H8M82XU6LoeS/udW0Aoty0aMZKyzNSiuom8goIgqmkC1EKilsayChXYRuag3tohCMLgahJdh0WGyltWawgpCtPxN0y6HNOR3bs3Px4M7azHMO56zOttfravv9Pnsuxnjv+7x/v+f7W7hw4cmTJ4dvEhAaQgMYxc6cOXPvvfe+8MILiUQikUgMOvvNN98kEonly5e3tLRc5kXEKcCIWzP39fU99dRTiURi9+7dAw/u2rUrkUg88cQTQh7+Lu6i5f9CalOzzs7O/iOHDx8+ceLETTfdtGTJkoGTqTcSPT09hw4dGr5JQGgIDWAUq6io6OjoWLNmzSXPbt68OS0tbePGjbNmzbrMi4hTgBG3Zo6I5ubmiLjvvvvij7scRMRPP/0k5CFsdMBY1tvbGxE5OTn9R+rq6iJi6dKlQ4fvvvvuiKivrx++SUBoCA1gtKqvr6+qqnr88cdnz5499OyxY8caGxsXL158yy23XP51xCnAiFszR8TEiRP/bH7glrVCHkJFyxhUVVUVEQ899NDAtwcRcfPNN8eldtiJiJ9//nn4JgGhITSAUencuXNlZWVTp05dtWrVJQcOHDgQEQ8//PC/fClxCjDi1swRUVhYGBGffPJJ/HEz2f5TQh7+FuP8Coi/bx/kzs7OpqamPXv2VFVV3XHHHStWrOg/++uvv0bEJT9eN3PmzIhobW0dvklAaAgNYFTauHFjS0vLW2+99Wd3UX3//fcRUVBQcPz48Z07d3711Vft7e2TJ09OJBJPP/30DTfcMKzBC8Cwrpkjoqio6PPPP9+6dWsymUy1t3v27Nm+ffvkyZOLioqEPISKljFl/vz5/V9PnTr1lVdeefTRR8eN++cfZEdHR0RkZ2cP/dmrrroqIrq6uoZvEhAaQgMYffbt27d3795ly5YtXrz4z2aampqys7Pb2tpWrVp1+vTp1MHW1tZPP/10//79ZWVl999/vzgFGKFr5ojIycnZtm3bunXrtmzZsmXLltTB3NzcTZs2zZgxY1hX10DY6ID/Z21tbZWVleXl5WfPnu0/mArxzMzMofOpg93d3cM3CQgNoQGMMsePH3/zzTenTZv28ssvX2bs999/z8rKKi0tzc3NraioOHToUG1t7XvvvVdYWNjT01NaWtr/MBlxCjDi1swR0dvbW1NTc+rUqYEH29vba2pqUnvXCnkId9Eydnz99dd9fX3nz59vbW1taGj48MMPd+3aVVdXt3PnztR1toyMjGQy2dvbm54++EJCT09PREyYMCH17XBMAkJDaACjSVdX19q1a7u6ut5+++2BT4OJS21We/bs2by8vPLy8v4br+bNm7d58+bi4uK6uroPPvhg/fr14hRgJK6Zk8nkq6++Wl1dPW/evJUrV86dOzczM7OxsbGysrKysrK5uXnDhg2prBbyEO6iZYxIS0vLysq69tprH3nkkffff3/RokVNTU3bt29Pnc3Kykq9SRj6g6lrgJMmTRq+SUBoCA0gRtG+hCUlJceOHVu5cuVtt912+eErrrgiIl588cVBH4xNS0t77rnnIuLIkSPiFGCErpn37t1bXV29ZMmSHTt2LFy4MDs7Oysra/78+e+8885dd921f//+ffv2CXkIFS1j1rhx41avXh0RBw8ejIv75kTEiRMnhg6nDubl5Q3fJCA0hAYwalRWVh44cKCwsPDZZ5/9l8Ope2yvv/76oafmzp0bEW1tbeIUYISumT/66KOIeP755wfd8Zqenl5cXBwRu3fvFvIQKlrGstzc3IjofyrFnDlz4uIzhQf54YcfIuK6664bvklAaAgNYNTYsWNHRNTW1i5YsGD+H8XFx8v0fz179uyIOHPmTFzqbty4eJutOAUYiWvm5ubmiJg1a9bQyVSRmhoQ8hAqWmIMP8IiLl5/i4gFCxZERE1NzdDJ1ME777xz+CYBoSE0gBhFGx38+8OpnRC++OKLoaeOHj3a/1ZcnAKMxDVz6vldLS0tQyd/+eWXGHAdTshDqGgZg5LJZHl5eUQsWrQodeSee+7JzMysra1taGgYOPntt99++eWX06ZNu/3224dvEhAaQgOIUfT0mD8zcCD19QMPPJCenv7uu++2t7cPfJHu7u5t27ZFxNKlS8UpwAhdMycSibj46YpBk1u3bo2LF+qEPPz1MkpLS/0W+CutWLGis7Nz/PjxaWlp48ePP3nyZF1d3euvv15fXz9lypQNGzak9hrPysrq6Oj47rvvampqpk6dOnPmzO7u7urq6pKSkgsXLrz00ks33nhjXNyb/H8+CQgNoQHE2NimNiKKiopiwF60p06dOnLkyMGDB6dPnz59+vRkMtnQ0LB+/frGxsb8/PzXXnst9SQxcQow4tbMeXl5H3/88Y8//tjQ0DBjxowrr7yyq6vr6NGjJSUlhw8fzsjIKCsru/rqq4U8/PXS/qPPPcF/r3+ns0Hy8/M3bdrU/9G5iOju7l69enV9ff2gySeffHLNmjXxx9s6/ueTgNAQGsAYydj+W2j7o6+4uHjQwYjIycmpqKi45pprxCnAyF0zf/bZZ6WlpefPnx80OWHChNLS0v6PSgh5CHfRMur/cySTyQsXLqT+JUyePLmgoOCZZ55Zt25d6mLdP/86MzKWL18+ceLE33777dy5c5MmTSooKFi7du2KFSsG/x0PwyQgNIQGEGPvLtpU9D344INTpkw5ffp0Z2dnenp6fn7+Y4899sYbb/TvZihOAUbomnnOnDnLli3r6+vr6Ojo6urKyMjIzc1dtmxZWVnZrbfeKuQh3EULAAAAABAeFwYAAAAAQKhoAQAAAABCRQsAAAAAQKhoAQAAAABCRQsAAAAAQKhoAQAAAABCRQsAAAAAQKhoAQAAAABCRQsAAAAAQKhoAQAAAABCRQsAAAAAQKhoAQAAAABCRQsAAAAAECpaAAAAAABCRQsAAAAAECpaAAAAAABCRQsAAAAAECpaAAAAAABCRQsAAAAAECpaAAAAAABCRQsAAAAAECpaAAAAAABCRQsAAAAAECpaAAAAAABCRQsAAAAAECpaAAAAAABCRQsAAAAAECpaAAAAAIBQ0QIAAAAAECpaAAAAAIBQ0QIAAAAAECpaAAAAAIBQ0QIAAAAAECpaAAAAAIBQ0QIAAAAAECpaAAAAAIBQ0QIAAAAAECpaAAAAAIBQ0QIAAAAAECpaAAAAAIBQ0QIAAAAAoKIFAAAAAAgVLQAAAABAqGgBAAAAAAgVLQAAAABAqGgBAAAAAAgVLQAAAABAqGgBAAAAAAgVLQAAAABAqGgBAAAAAAgVLQAAAABAqGgBAAAAAAgVLQAAAABAqGgBAAAAAAgVLQAAAABAqGgBAAAAAEJFCwAAAABAqGgBAAAAAMaQfwBtHwOAxQiAnAAAAABJRU5ErkJggg==", "iw": 1846, "ih": 1352, "scale": 8.352668213457077, "ch": 2300, "rooms": [{"id": "r0", "name": "침실 1", "type": "침실", "x": 66.4, "y": 722.3, "w": 350.8, "h": 435.8}, {"id": "r1", "name": "침실 2", "type": "침실", "x": 420.8, "y": 722.3, "w": 347.2, "h": 435.8}, {"id": "r2", "name": "거실", "type": "거실", "x": 779.9, "y": 573.9, "w": 538.8, "h": 626.1}, {"id": "r3", "name": "주방/식당", "type": "주방/식당", "x": 864.9, "y": 69.8, "w": 499.2, "h": 504.0}, {"id": "r4", "name": "안방", "type": "침실", "x": 1335.4, "y": 570.3, "w": 433.4, "h": 421.4}, {"id": "r5", "name": "드레스룸", "type": "드레스룸·팬트리", "x": 1572.5, "y": 419.4, "w": 196.3, "h": 150.9}, {"id": "r6", "name": "안방 욕실", "type": "욕실", "x": 1421.6, "y": 281.7, "w": 138.9, "h": 277.8}, {"id": "r7", "name": "공용 욕실", "type": "욕실", "x": 441.1, "y": 365.5, "w": 264.6, "h": 196.3}, {"id": "r8", "name": "팬트리", "type": "드레스룸·팬트리", "x": 723.7, "y": 290.1, "w": 130.5, "h": 271.8}, {"id": "r9", "name": "발코니 (주방)", "type": "발코니", "x": 723.7, "y": 69.8, "w": 279.0, "h": 210.7}, {"id": "r10", "name": "발코니 (안방)", "type": "발코니", "x": 1335.4, "y": 1002.5, "w": 262.2, "h": 135.3}, {"id": "r11", "name": "실외기실", "type": "실외기실", "x": 1607.2, "y": 1002.5, "w": 161.6, "h": 135.3}, {"id": "r12", "name": "현관", "type": "현관", "x": 280, "y": 366, "w": 144, "h": 208}, {"id": "r13", "name": "복도", "type": "복도", "x": 280, "y": 574, "w": 498, "h": 136}, {"id": "r14", "name": "다용도실", "type": "다용도실", "x": 1568, "y": 204, "w": 200, "h": 206}], "wins": [{"id": "W1", "x1": 865.0152777777778, "y1": 1196, "x2": 1222.9847222222222, "y2": 1196, "kind": "외창 (이중창)", "h": 2100, "sill": 100, "wo": 2990}, {"id": "W2", "x1": 144.18055555555554, "y1": 1164, "x2": 299.81944444444446, "y2": 1164, "kind": "외창 (이중창)", "h": 1500, "sill": 900, "wo": 1300}, {"id": "W3", "x1": 495.9902777777778, "y1": 1164, "x2": 660.0097222222222, "y2": 1164, "kind": "외창 (이중창)", "h": 1500, "sill": 900, "wo": 1370}, {"id": "W4", "x1": 1390.8208333333334, "y1": 996, "x2": 1581.1791666666666, "y2": 996, "kind": "내창", "h": 2100, "sill": 100, "wo": 1590}, {"id": "W5", "x1": 1393.2152777777778, "y1": 1144, "x2": 1578.7847222222222, "y2": 1144, "kind": "외창 (단창)", "h": 1500, "sill": 900, "wo": 1550}, {"id": "W6", "x1": 1623.9347222222223, "y1": 1144, "x2": 1740.0652777777777, "y2": 1144, "kind": "외창 (단창)", "h": 1200, "sill": 900, "wo": 970}, {"id": "W7", "x1": 722.1388888888889, "y1": 64, "x2": 841.8611111111111, "y2": 64, "kind": "외창 (단창)", "h": 1500, "sill": 900, "wo": 1000}, {"id": "W8", "x1": 856.7513888888889, "y1": 64, "x2": 987.2486111111111, "y2": 64, "kind": "외창 (단창)", "h": 1500, "sill": 900, "wo": 1090}, {"id": "W9", "x1": 1052.9972222222223, "y1": 64, "x2": 1223.0027777777777, "y2": 64, "kind": "외창 (이중창)", "h": 1000, "sill": 1100, "wo": 1420}, {"id": "W10", "x1": 1613.1041666666667, "y1": 198, "x2": 1702.8958333333333, "y2": 198, "kind": "외창 (단창)", "h": 1000, "sill": 1100, "wo": 750}], "doors": [{"id": "D1", "x": 350, "y": 344, "type": "현관문", "w": 900}, {"id": "D2", "x": 348, "y": 728, "type": "실내문", "w": 800}, {"id": "D3", "x": 718, "y": 728, "type": "실내문", "w": 800}, {"id": "D4", "x": 1300, "y": 618, "type": "실내문", "w": 900}, {"id": "D5", "x": 562, "y": 584, "type": "욕실문", "w": 750}, {"id": "D6", "x": 1542, "y": 512, "type": "욕실문", "w": 750}, {"id": "D7", "x": 352, "y": 588, "type": "중문", "w": 1100}, {"id": "D8", "x": 1014, "y": 224, "type": "발코니문", "w": 800}, {"id": "D9", "x": 1612, "y": 1050, "type": "발코니문", "w": 750}], "qo": {"closet": 1.79, "shoe": 2.87, "kLen": 7.0, "fans": 1}, "cats": ["욕실", "주방", "바닥", "도배", "중문", "가구", "전기·조명"], "grade": 0, "preset": "부분 인테리어 (가성비)", "po": {}, "qty": {}, "off": {}, "extra": [], "mg": 12, "ct": 5, "info": {}, "at": 0};
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>Math.round(n).toLocaleString('ko-KR'),num=v=>{const x=parseFloat(String(v??'').replace(/,/g,''));return isFinite(x)?x:null},r2=x=>Math.round(x*100)/100;
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2000)};
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+/* ================= 기준표 ================= */
+const TYPES={'거실':{c:'#e8b86a',dry:1,wood:1,lt:3.2,out:8},'주방/식당':{c:'#e59a6b',dry:1,wood:1,kit:1,lt:3.5,out:10},'침실':{c:'#9cc58d',dry:1,wood:1,lt:12,out:5},'드레스룸·팬트리':{c:'#b8a6d9',dry:1,wood:1,dress:1,lt:8,out:1},
+ '복도':{c:'#d9c79c',dry:1,wood:1,lt:2.5,out:2},'현관':{c:'#c9c3b8',dry:1,entry:1,lt:4,out:1},'욕실':{c:'#8cc4dd',bath:1,lt:99,out:1},'발코니':{c:'#a8b3bd',bal:1,lt:6,out:2},'다용도실':{c:'#9aa6b0',bal:1,lt:6,out:2},'실외기실':{c:'#8995a0',bal:1,lt:99,out:1},'기타':{c:'#cfcfcf',dry:1,wood:1,lt:8,out:2}};
+const WK={'외창 (이중창)':{},'외창 (단창)':{},'내창':{}},DK={'실내문':{w:800},'욕실문':{w:750},'현관문':{w:900},'중문':{w:1100},'발코니문':{w:800}};
+const GR=['가성비','표준','고급'];
+const CATS=['철거','욕실','주방','바닥','도배','몰딩','창호','실내문·현관문','중문','가구','전기·조명','발코니','천장 디자인'];
+const PRESETS={'전체 리모델링':{cats:CATS,grade:1},'부분 인테리어 (가성비)':{cats:['욕실','주방','바닥','도배','중문','가구','전기·조명'],grade:0},'도배·바닥만':{cats:['바닥','도배'],grade:0},'욕실만':{cats:['욕실'],grade:1}};
+/* 항목: id, 범위, 공종, 이름, 단위, 수량키, 단가[가성비,표준,고급], 사양[...], 근거 */
+const ITEMS=[
+['prot',null,'가설·보양','공사 보양 (엘리베이터·복도·바닥)','m2','gross',[4804,4804,6000],['보양재·보양지'],'A/D'],
+['demo','철거','철거','전체 철거 (바닥·벽지·욕실·주방·문·샷시)','m2','gross',[40000,40000,45000],['철거·소운반'],'D'],
+['fdemo','바닥','철거','바닥재 철거','m2','woodNoDemo',[12000,12000,12000],['기존 바닥재'],'D'],
+['kdemo','주방','철거','주방 가구 철거','식','kitNoDemo',[300000,300000,300000],[''],'D'],
+['waste',null,'철거','폐기물 반출·처리','m2','wasteA',[9600,14600,16000],['1톤 트럭'],'D'],
+['bath','욕실','설비','욕실 리모델링','개소','bath',[2600000,3500000,5000000],['덧방: 기존 타일 위 300×600, 도막 방수, 도기·수전·천장재 교체','철거 후 방수 2회·600각 포세린·도기·수전·천장재·조명','철거 후 대형 포세린·매립 수전·젠다이·샤워 파티션'],'C'],
+['kit','주방','설비','주방 가구 (상·하부장, 상판)','m','kLen',[580000,730000,1000000],['PET 도어, 인조대리석 상판','PET·LPM 도어, 엔지니어드 스톤','도장·무늬목 도어, 세라믹 상판'],'C'],
+['ktile','주방','설비','주방 벽 타일','m2','kTile',[52346,57346,80000],['300×600 도기질','600각 포세린','대형 포세린'],'A/C'],
+['isl','주방','설비','아일랜드·식탁 카운터','m','island',[450000,600000,900000],['하부장 + 상판'],'D'],
+['wood','바닥','바닥','마루','m2','wood',[30855,30855,45000],['강마루','강마루','광폭 강마루·원목마루'],'C'],
+['entry','바닥','바닥','현관 바닥 타일','m2','entry',[50548,50548,65000],['포세린'],'A/C'],
+['wall','도배','벽·천장','벽 도배','m2','wallDry',[8011,10011,14000],['합지','실크','고급 실크·디자인 벽지'],'A/D'],
+['ceil','도배','벽·천장','천장 도배','m2','dry',[9767,11767,14000],['합지','실크','실크'],'A/D'],
+['mold','몰딩','벽·천장','걸레받이·천장 몰딩 교체','m','perimDry',[13924,13924,18000],['PVC 걸레받이·몰딩','','무몰딩·마이너스 몰딩'],'A/C'],
+['sash','창호','창호','샷시 교체 (PVC, 로이 복층)','m2','winA',[300000,400000,550000],['국내 PVC 단창·이중창','1군 PVC 이중창, 로이 복층 24mm(아르곤)','1군 고단열 시스템창'],'C'],
+['bdoor','창호','창호','발코니·실외기실 도어','개소','dBal',[350000,350000,500000],['알루미늄·PVC 도어'],'D'],
+['fdoor','실내문·현관문','창호','현관문 교체','개소','dFront',[750000,750000,1200000],['방화문 (관리규약 확인)'],'C'],
+['idoor','실내문·현관문','창호','실내문 교체 (문틀 포함)','개소','dIn',[250000,300000,450000],['ABS 도어 세트','ABS 도어 세트','도장·히든 도어'],'C'],
+['mdoor','중문','창호','현관 중문','개소','dMid',[570000,750000,1200000],['원슬라이딩 투명 강화유리','외미닫이 슬림 프레임','3연동·스윙 디자인 중문'],'C'],
+['shoe','가구','가구','현관 신발장 (천장까지)','m','shoe',[400000,450000,600000],['PET 도어','PET 도어, 간접등','도장 도어'],'D'],
+['closet','가구','가구','붙박이장','m','closet',[500000,550000,750000],['PET 도어, 행거·서랍'],'D'],
+['dress','가구','가구','드레스룸 시스템 선반','곳','dress',[800000,1200000,1800000],['알루미늄 시스템 선반·행거'],'D'],
+['light','전기·조명','전기·조명','조명 교체 (LED 평판·다운라이트)','개','lights',[50000,55000,80000],['LED 평판·다운라이트','다운라이트·평판','디자인 다운라이트·라인조명'],'C'],
+['outlet','전기·조명','전기·조명','콘센트·스위치 교체','개','outlets',[15000,15000,20000],['국산 표준형','','디자인 스위치'],'C'],
+['wire','전기·조명','전기·조명','전기 배선 보강 (주방·거실 회로)','식','wireQ',[1000000,1000000,1500000],[''],'D'],
+['fan','전기·조명','전기·조명','실링팬 설치','대','fans',[400000,400000,700000],['제품 + 천장 보강·배선'],'D'],
+['btile','발코니','바닥','발코니·다용도실 바닥 타일','m2','bal',[45548,45548,60000],['자기질 타일'],'A/D'],
+['bcoat','발코니','벽·천장','발코니 탄성코트','m2','balCoat',[15000,15000,18000],['벽·천장'],'D'],
+['coffer','천장 디자인','벽·천장','거실 우물천장·간접조명','m2','coffer',[32443,32443,45000],['경량틀·석고보드 + LED 간접'],'A/C'],
+['clean',null,'마감','입주 청소','m2','gross',[3781,3781,5000],[''],'C'],
+['floorvinyl','바닥','바닥','장판 (모노륨)','m2','vinyl',[18000,22000,28000],['1.8T 장판','2.2T 장판','2.7T 장판'],'D'],
+['doorfilm','실내문·현관문','창호','실내문·문틀 필름 시트','개소','dFilm',[120000,150000,200000],['인테리어 필름'],'D'],
+['silicon','욕실','설비','욕실 줄눈·실리콘·수전 보수','개소','bathFix',[250000,300000,400000],[''],'D'],
+['pipeW','노후 설비','설비','급수·급탕 배관 교체 (세대 내)','m2','pipeWQ',[30000,35000,45000],['PB·스텐 배관'],'D'],
+['pipeH','노후 설비','설비','난방 배관 교체 (바닥 철거·방통 포함)','m2','pipeHQ',[55000,65000,80000],['XL 배관 + 방통 미장'],'D'],
+['boiler','노후 설비','설비','보일러 교체','대','boilerQ',[900000,1200000,1600000],['콘덴싱 보일러'],'C'],
+['panel','노후 설비','전기·조명','분전반 교체','식','panelQ',[500000,600000,800000],[''],'D'],
+['rewire','노후 설비','전기·조명','전기 배선 전체 교체','m2','rewireQ',[20000,25000,32000],[''],'D'],
+['roofW','주택 외부','지붕','지붕 방수 (우레탄)','m2','roof',[30000,35000,45000],[''],'D'],
+['roofR','주택 외부','지붕','지붕 교체 (강판·슁글)','m2','roof',[80000,95000,130000],[''],'D'],
+['extPaint','주택 외부','외부','외벽 도장·크랙 보수','m2','extWall',[22000,25000,35000],['수성 외부 도장'],'D'],
+['insul','주택 외부','외부','외벽 내단열 보강','m2','extWall',[40000,45000,60000],['단열재 + 석고보드'],'D'],
+];
+const SEP=[['관리사무소 공사 신고·엘리베이터 사용료','단지 관리규약에 따름'],['이웃 공사 동의서','단지 규약에 따라'],['발코니 확장 행위허가·구조 검토','별도'],['에어컨 배관 매립·이전','별도'],['가전·가구(소파·침대 등)','별도'],['설계·디자인비','업체 조건에 따라'],['이사·보관 비용','별도']];
+
+/* ================= 상태·저장 ================= */
+const KEY='rmq-v1';const blankP=(name)=>({id:uid(),name:name||'새 프로젝트',img:null,iw:0,ih:0,scale:null,ch:2300,rooms:[],wins:[],doors:[],qo:{},cats:PRESETS['부분 인테리어 (가성비)'].cats.slice(),grade:0,preset:'부분 인테리어 (가성비)',po:{},qty:{},off:{},extra:[],mg:12,ct:5,info:{},at:Date.now()});
+let ST={cur:null,ps:{}};try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&t.ps)ST=t}catch(e){}
+ST.book??={};ST.adj??={all:0,grp:{}};let bookDirty=false;const saveBook=()=>{bookDirty=true;save()};
+const P=()=>ST.ps[ST.cur];
+let dbc=null,uidv=null;const pend=new Set();let wt=0,writing=false;
+function save(){ST.ps[ST.cur]&&(P().at=Date.now());if(dbc&&bookDirty){clearTimeout(wt);wt=setTimeout(flush,1500)}try{localStorage.setItem(KEY,JSON.stringify(ST))}catch(e){$('save').textContent='기기 저장 공간 부족 — 작업 파일로 내보내 두세요'}
+ if(dbc){pend.add(ST.cur);clearTimeout(wt);wt=setTimeout(flush,1500);$('save').textContent='저장 중…'}}
+async function flush(){if(writing||!dbc)return;writing=true;try{if(bookDirty){bookDirty=false;await dbc.doc('book').set({json:JSON.stringify({book:ST.book,adj:ST.adj,company:ST.company})})}for(const id of [...pend]){pend.delete(id);const p=ST.ps[id];if(p)await dbc.doc('p_'+id).set({json:JSON.stringify(p)});else await dbc.doc('p_'+id).delete()}
+ await dbc.doc('index').set({cur:ST.cur,ids:Object.keys(ST.ps)});$('save').textContent='계정에 저장됨'}catch(e){$('save').textContent=e?.code==='quota_exceeded'?'계정 저장 공간이 찼습니다':'이 기기에만 저장됨'}writing=false;if(pend.size)flush()}
+(async()=>{try{if(!window.claude)return;const [db,u]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!u)return;uidv=await u.id();if(!uidv)return;
+ const col=db.collection('data/users/'+uidv);const ix=await col.doc('index').get();
+ const bk=await col.doc('book').get();if(bk.exists&&!Object.keys(ST.book).length){try{const o=JSON.parse(bk.data().json);ST.book=o.book||{};ST.adj=o.adj||{all:0,grp:{}};if(o.company)ST.company=o.company}catch(e){}}else if(Object.keys(ST.book).length)bookDirty=true;
+ if(ix.exists){const d=ix.data();for(const id of d.ids||[]){if(ST.ps[id])continue;const s=await col.doc('p_'+id).get();if(s.exists){try{ST.ps[id]=JSON.parse(s.data().json)}catch(e){}}}if(d.cur&&ST.ps[d.cur])ST.cur=d.cur;renderAll()}
+ dbc=col;Object.keys(ST.ps).forEach(id=>pend.add(id));flush()}catch(e){}})();
+function ensure(){if(!ST.cur||!ST.ps[ST.cur]){const ids=Object.keys(ST.ps);if(ids.length)ST.cur=ids[0];else{loadExample(true)}}}
+function loadExample(silent){if(!EX)return;const p=JSON.parse(JSON.stringify(EX));p.id=uid();ST.ps[p.id]=p;ST.cur=p.id;save();if(!silent)toast('예시 프로젝트를 불러왔습니다')}
+
+/* ================= 물량 계산 ================= */
+function geom(r,s){if(r.poly&&r.poly.length>2){let a=0,pm=0;const P=r.poly;for(let i=0;i<P.length;i++){const [x1,y1]=P[i],[x2,y2]=P[(i+1)%P.length];a+=x1*y2-x2*y1;pm+=Math.hypot(x2-x1,y2-y1)}return{A:Math.abs(a)/2*s*s/1e6,Pm:pm*s/1000,W:r.w*s,H:r.h*s}}return{A:r.w*r.h*s*s/1e6,Pm:2*(r.w+r.h)*s/1000,W:r.w*s,H:r.h*s}}
+function Q(p){const s=p.scale||0,ch=(num(p.ch)||2300)/1000,R=p.rooms.map(r=>({...r,...geom(r,s),t:TYPES[r.type]||TYPES['기타']}));
+ const S=(f,g)=>R.filter(f).reduce((a,r)=>a+g(r),0),has=c=>p.cats.includes(c);
+ const near=(x,y,r)=>x>=r.x-12&&x<=r.x+r.w+12&&y>=r.y-12&&y<=r.y+r.h+12;
+ const W=p.wins.map(w=>{const L=Math.hypot(w.x2-w.x1,w.y2-w.y1)*s;return{...w,W:num(w.wo)||L,H:num(w.h)||1500}});
+ const winDry=W.filter(w=>R.some(r=>r.t.dry&&near((w.x1+w.x2)/2,(w.y1+w.y2)/2,r))).reduce((a,w)=>a+w.W*w.H/1e6,0);
+ const dc=t=>p.doors.filter(d=>d.type===t).length;
+ const kitR=R.filter(r=>r.t.kit),entR=R.filter(r=>r.t.entry);
+ const q={gross:S(()=>1,r=>r.A),dry:S(r=>r.t.dry,r=>r.A),wood:S(r=>r.t.wood,r=>r.A),entry:S(r=>r.t.entry,r=>r.A),bal:S(r=>r.t.bal,r=>r.A),
+  perimDry:S(r=>r.t.dry,r=>r.Pm),bath:R.filter(r=>r.t.bath).length,dress:R.filter(r=>r.t.dress&&/드레스/.test(r.name)).length,
+  winA:W.reduce((a,w)=>a+w.W*w.H/1e6,0),dIn:dc('실내문')+dc('욕실문'),dFront:dc('현관문'),dMid:dc('중문'),dBal:dc('발코니문'),
+  kLen:kitR.reduce((a,r)=>a+(Math.max(r.W,r.H)+0.6*Math.min(r.W,r.H))/1000,0),shoe:entR.reduce((a,r)=>a+Math.max(r.W,r.H)/1000,0),closet:0,island:0,fans:0,
+  lights:R.reduce((a,r)=>a+(r.t.lt>=99?0:Math.max(1,Math.ceil(r.A/r.t.lt))),0),outlets:R.reduce((a,r)=>a+r.t.out,0),
+  coffer:has('천장 디자인')?S(r=>r.type==='거실',r=>r.A*0.35):0};
+ q.wallDry=Math.max(0,q.perimDry*ch-winDry-q.dIn*1.9-q.dFront*0.9-q.dMid*1.2);q.balCoat=S(r=>r.t.bal,r=>r.A+r.Pm*ch);
+ for(const k in p.qo){const v=num(p.qo[k]);if(v!=null)q[k]=v}
+ q.kTile=num(p.qo.kTile)??q.kLen*0.65;q.wireQ=1;
+ const demo=has('철거');q.woodNoDemo=demo?0:q.wood;q.kitNoDemo=demo?0:(q.kLen>0?1:0);q.wasteA=(demo||has('바닥')||has('욕실')||has('주방'))?q.gross:0;
+ return{q,R,W}}
+const QROWS=[['gross','전체 면적','m2'],['dry','건식 실 면적 (천장)','m2'],['wood','마루 면적','m2'],['entry','현관 바닥','m2'],['bal','발코니·다용도 바닥','m2'],['wallDry','벽 도배 면적 (창·문 제외)','m2'],['perimDry','건식 실 둘레 (몰딩)','m'],['bath','욕실','개소'],['kLen','주방 가구 길이','m'],['kTile','주방 벽 타일','m2'],['island','아일랜드 길이','m'],['shoe','신발장 길이','m'],['closet','붙박이장 길이','m'],['dress','드레스룸','곳'],['winA','창 면적','m2'],['dIn','실내문·욕실문','개소'],['dFront','현관문','개소'],['dMid','중문','개소'],['dBal','발코니문','개소'],['lights','조명','개'],['outlets','콘센트·스위치','개'],['fans','실링팬','대'],['coffer','우물천장 면적','m2'],['balCoat','발코니 탄성코트','m2']];
+
+/* ================= 견적 ================= */
+const DEF={};ITEMS.forEach(it=>DEF[it[0]]=it);
+function bookPrice(id,g){const it=DEF[id],b=ST.book[id],base=num(b?.p?.[g])??it[6][g];return Math.round(base*(1+(num(ST.adj.all)||0)/100)*(1+(num(ST.adj.grp?.[it[2]])||0)/100))}
+function lines(p){const {q}=Q(p),g=p.grade;const L=[];
+ ITEMS.forEach(([id,cat,grp,name,unit,qk,pr,sp,gr])=>{if(cat&&!p.cats.includes(cat))return;const auto=r2(q[qk]||0);if(!auto&&!(num(p.qty[id])>0))return;
+  const bk=ST.book[id],qq=num(p.qty[id])??auto,price=num(p.po[id])??bookPrice(id,g);L.push({id,grp,name,unit,spec:(bk?.s?.[g])||sp[g]||sp[0]||'',gr:bk?.m||gr,auto,q:qq,price,qSet:num(p.qty[id])!=null,pSet:num(p.po[id])!=null,on:!p.off[id],amt:Math.round(qq*price)})});
+ p.extra.forEach((x,i)=>L.push({id:'x'+i,extra:i,grp:'추가 항목',name:x.n||'',unit:x.u||'식',spec:x.s||'',q:num(x.q)||0,price:num(x.p)||0,on:true,amt:Math.round((num(x.q)||0)*(num(x.p)||0)),gr:''}));return L}
+function totals(p,L){const d=L.filter(l=>l.on).reduce((a,l)=>a+l.amt,0),mg=d*(num(p.mg)??12)/100,ct=(d+mg)*(num(p.ct)??5)/100,vat=(d+mg+ct)*.1;return{d,mg,ct,vat,tot:d+mg+ct+vat}}
+
+/* ================= 도면 편집기 ================= */
+let tool='sel',zoom=1,sel=null,drag=null,scalePts=null,ed=null,polyPts=null,hover=null;
+const svg=$('svg'),stage=$('stage');
+function pt(e){const b=svg.getBoundingClientRect(),p=P();return{x:(e.clientX-b.left)/b.width*p.iw,y:(e.clientY-b.top)/b.height*p.ih}}
+/* ---- 되돌리기·다시 (프로젝트별, 이 화면을 연 동안) */
+const HIST={};const hs=p=>HIST[p.id]??={past:[],fut:[]};
+function pushHist(p){const h=hs(p);h.past.push(JSON.stringify(snap(p)));if(h.past.length>80)h.past.shift();h.fut=[];histBtns()}
+function histGo(d){const p=P(),h=hs(p),from=d<0?h.past:h.fut,to=d<0?h.fut:h.past;if(!from.length)return;to.push(JSON.stringify(snap(p)));Object.assign(p,JSON.parse(from.pop()));sel=null;polyPts=null;save();refresh();histBtns();toast(d<0?'되돌렸습니다':'다시 했습니다')}
+function histBtns(){const h=hs(P());$('hUndo').disabled=!h.past.length;$('hRedo').disabled=!h.fut.length}
+/* ---- 맞춤: 다른 방 모서리·꼭짓점에 붙임 */
+function snapVals(p,skip){const X=[],Y=[];p.rooms.forEach(r=>{if(r.id===skip)return;if(r.poly)r.poly.forEach(([x,y])=>{X.push(x);Y.push(y)});else{X.push(r.x,r.x+r.w);Y.push(r.y,r.y+r.h)}});return{X,Y}}
+function sn(v,arr,tol){let b=v,bd=tol;arr.forEach(a=>{const d=Math.abs(a-v);if(d<bd){bd=d;b=a}});return b}
+const tolOf=()=>{const p=P(),b=svg.getBoundingClientRect();return 8*p.iw/Math.max(1,b.width)};
+function setTool(t){tool=t;scalePts=t==='scale'?[]:null;polyPts=t==='poly'?[]:null;drag=null;ed=null;$('tools').querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));stage.classList.toggle('draw',t!=='sel');hint();drawSvg();panel()}
+function hint(){const p=P(),H={sel:'항목을 끌어서 옮기고, 선택한 항목의 네모 손잡이를 끌어 크기를 바꿉니다. 키보드: Delete 지우기 · 화살표 1px 이동(Shift 10px) · Ctrl+Z 되돌리기 · Ctrl+Y 다시 · Esc 선택 해제. Alt를 누르고 끌면 맞춤이 꺼집니다.',
+ scale:'치수가 적힌 선의 양 끝을 차례로 누르세요 (가능하면 가장 긴 치수). 그다음 실제 길이를 넣습니다.',room:'방의 한쪽 모서리에서 반대쪽 모서리까지 끌어서 사각형을 그립니다. 다른 방 모서리에 자동으로 붙습니다.',
+ poly:'ㄱ자·ㄷ자 방: 모서리를 차례로 누르고, 첫 점을 다시 누르거나 두 번 누르면(또는 Enter) 닫힙니다. 선은 가로·세로로 맞춰집니다. Esc 취소.',
+ win:'창이 있는 벽을 따라 창 한쪽 끝에서 다른 끝까지 끕니다.',door:'문이 있는 자리를 누릅니다. 종류는 오른쪽에서 바꿉니다.'};
+ $('hint').innerHTML=(p.img&&!p.scale&&tool!=='scale'?'<span class="warn">먼저 ① 축척을 맞춰 주세요. 축척이 없으면 면적을 계산할 수 없습니다.</span> ':'')+esc(H[tool])}
+function handles(o,k){const s=7*k,H=[];if(sel.k==='r'){if(o.poly)o.poly.forEach(([x,y],i)=>H.push(['v'+i,x,y]));else{const {x,y,w,h}=o;H.push(['nw',x,y],['n',x+w/2,y],['ne',x+w,y],['e',x+w,y+h/2],['se',x+w,y+h],['s',x+w/2,y+h],['sw',x,y+h],['w',x,y+h/2])}}
+ if(sel.k==='w')H.push(['a',o.x1,o.y1],['b',o.x2,o.y2]);return H.map(([n,x,y])=>`<rect class="hd" data-h="${n}" x="${x-s}" y="${y-s}" width="${2*s}" height="${2*s}" fill="#fff" stroke="#1b2a33" stroke-width="${1.6*k}"/>`).join('')}
+function drawSvg(){const p=P();if(!p.img){svg.innerHTML='';return}svg.setAttribute('viewBox',`0 0 ${p.iw} ${p.ih}`);const k=p.iw/900,fs=13*k,s=p.scale;
+ let h='';p.rooms.forEach(r=>{const t=TYPES[r.type]||TYPES['기타'],on=sel?.k==='r'&&sel.id===r.id;
+  const shp=r.poly?`<polygon points="${r.poly.map(q=>q.join(',')).join(' ')}"`:`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"`;
+  h+=`<g data-k="r" data-id="${r.id}">${shp} fill="${t.c}" fill-opacity="${on?.5:.38}" stroke="${on?'#1b2a33':t.c}" stroke-width="${(on?3:1.5)*k}"/>`+
+  `<text class="lab" x="${r.x+r.w/2}" y="${r.y+r.h/2}" text-anchor="middle" style="font-size:${fs}px;stroke-width:${3*k}px">${esc(r.name)}</text>`+(s?`<text class="lab" x="${r.x+r.w/2}" y="${r.y+r.h/2+fs*1.2}" text-anchor="middle" style="font-size:${fs*.85}px;stroke-width:${3*k}px">${r2(geom(r,s).A)}㎡</text>`:'')+'</g>'});
+ p.wins.forEach((w,i)=>{const on=sel?.k==='w'&&sel.id===w.id;h+=`<g data-k="w" data-id="${w.id}"><line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="#2160c4" stroke-width="${(on?9:6)*k}" stroke-linecap="round"/><line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="transparent" stroke-width="${22*k}"/><text class="lab" x="${(w.x1+w.x2)/2}" y="${(w.y1+w.y2)/2-8*k}" text-anchor="middle" style="font-size:${fs}px;stroke-width:${3*k}px;fill:#2160c4">W${i+1}</text></g>`});
+ p.doors.forEach((d,i)=>{const on=sel?.k==='d'&&sel.id===d.id;h+=`<g data-k="d" data-id="${d.id}"><circle cx="${d.x}" cy="${d.y}" r="${(on?13:10)*k}" fill="#c4402b" stroke="${on?'#1b2a33':'#fff'}" stroke-width="${2*k}"/><text class="lab" x="${d.x}" y="${d.y-15*k}" text-anchor="middle" style="font-size:${fs}px;stroke-width:${3*k}px;fill:#c4402b">D${i+1}</text></g>`});
+ if(tool==='sel'&&sel){const o=find();if(o)h+=handles(o,k)}
+ if(scalePts?.length){scalePts.forEach(q=>h+=`<circle cx="${q.x}" cy="${q.y}" r="${6*k}" fill="#9a6534"/>`);if(scalePts.length===2)h+=`<line x1="${scalePts[0].x}" y1="${scalePts[0].y}" x2="${scalePts[1].x}" y2="${scalePts[1].y}" stroke="#9a6534" stroke-width="${3*k}" stroke-dasharray="${8*k}"/>`}
+ if(polyPts?.length){const pp=[...polyPts,...(hover?[orth(polyPts.at(-1),hover)]:[])];h+=`<polyline points="${pp.map(q=>q.x+','+q.y).join(' ')}" fill="#9a6534" fill-opacity=".15" stroke="#9a6534" stroke-width="${2.5*k}"/>`+polyPts.map((q,i)=>`<circle cx="${q.x}" cy="${q.y}" r="${(i?5:8)*k}" fill="${i?'#9a6534':'#fff'}" stroke="#9a6534" stroke-width="${2*k}"/>`).join('')}
+ if(drag?.cur){const a=drag.a,b=drag.cur;if(tool==='room')h+=`<rect x="${Math.min(a.x,b.x)}" y="${Math.min(a.y,b.y)}" width="${Math.abs(b.x-a.x)}" height="${Math.abs(b.y-a.y)}" fill="#9a6534" fill-opacity=".2" stroke="#9a6534" stroke-width="${2*k}"/>`;if(tool==='win'){const e=snapW(a,b);h+=`<line x1="${a.x}" y1="${a.y}" x2="${e.x}" y2="${e.y}" stroke="#2160c4" stroke-width="${6*k}"/>`}}
+ svg.innerHTML=h}
+const snapW=(a,b)=>Math.abs(b.x-a.x)>=Math.abs(b.y-a.y)?{x:b.x,y:a.y}:{x:a.x,y:b.y};
+const orth=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y;return Math.abs(dy)<Math.abs(dx)*0.18?{x:b.x,y:a.y}:Math.abs(dx)<Math.abs(dy)*0.18?{x:a.x,y:b.y}:b};
+function sp(q,e,skip){if(e?.altKey)return q;const p=P(),{X,Y}=snapVals(p,skip),t=tolOf();return{x:sn(q.x,X,t),y:sn(q.y,Y,t)}}
+function finishPoly(){const p=P();if(!polyPts||polyPts.length<3){toast('점을 3개 이상 찍어 주세요');return}pushHist(p);const poly=polyPts.map(q=>[Math.round(q.x*10)/10,Math.round(q.y*10)/10]);
+ const n=p.rooms.filter(r=>r.type==='거실').length?'방 '+(p.rooms.length+1):'거실';const r={id:uid(),name:n,type:guessType(n),...bbox(poly),poly};p.rooms.push(r);polyPts=[];hover=null;sel={k:'r',id:r.id};save();refresh();toast('방을 만들었습니다. 이름·종류를 확인하세요')}
+svg.addEventListener('pointerdown',e=>{const p=P();if(!p.img)return;const q=pt(e);
+ if(tool==='sel'){const hd=e.target.closest('[data-h]'),g=e.target.closest('[data-k]');
+  if(hd&&sel){const o=find();if(o){ed={mode:'h',h:hd.dataset.h,a:q,o:JSON.parse(JSON.stringify(o)),obj:o,moved:false};svg.setPointerCapture(e.pointerId);return}}
+  sel=g?{k:g.dataset.k,id:g.dataset.id}:null;const o=find();if(o){ed={mode:'m',a:q,o:JSON.parse(JSON.stringify(o)),obj:o,moved:false};svg.setPointerCapture(e.pointerId)}drawSvg();panel();lists();return}
+ if(tool==='scale'){if(scalePts.length>=2)scalePts=[];scalePts.push(q);drawSvg();panel();return}
+ if(tool==='poly'){let c=polyPts.length?orth(polyPts.at(-1),q):q;c=sp(c,e);if(polyPts.length>=3){const f=polyPts[0];if(Math.hypot(c.x-f.x,c.y-f.y)<tolOf()*1.5)return finishPoly()}polyPts.push(c);drawSvg();return}
+ if(tool==='door'){pushHist(p);const d={id:uid(),x:q.x,y:q.y,type:'실내문'};p.doors.push(d);sel={k:'d',id:d.id};save();refresh();return}
+ drag={a:tool==='room'?sp(q,e):q,cur:q};svg.setPointerCapture(e.pointerId)});
+svg.addEventListener('dblclick',()=>{if(tool==='poly'&&polyPts?.length>=3){polyPts.pop();finishPoly()}});
+svg.addEventListener('pointermove',e=>{const q=pt(e);
+ if(tool==='poly'&&polyPts?.length){hover=sp(q,e);drawSvg();return}
+ if(ed){const p=P();let dx=q.x-ed.a.x,dy=q.y-ed.a.y;if(!ed.moved&&Math.hypot(dx,dy)<tolOf()*0.4)return;if(!ed.moved){const cur=JSON.stringify(ed.obj);Object.assign(ed.obj,ed.o);pushHist(p);Object.assign(ed.obj,JSON.parse(cur));ed.moved=true}
+  const o=ed.obj,O=ed.o;
+  if(ed.mode==='m'){if(sel.k==='r'){if(!e.altKey){const {X,Y}=snapVals(p,o.id),t=tolOf(),xs=O.poly?O.poly.map(v=>v[0]):[O.x,O.x+O.w],ys=O.poly?O.poly.map(v=>v[1]):[O.y,O.y+O.h];
+     let bx=dx,bdx=t,by=dy,bdy=t;xs.forEach(x=>X.forEach(a=>{const d=Math.abs(x+dx-a);if(d<bdx){bdx=d;bx=a-x}}));ys.forEach(y=>Y.forEach(a=>{const d=Math.abs(y+dy-a);if(d<bdy){bdy=d;by=a-y}}));dx=bx;dy=by}
+    o.x=O.x+dx;o.y=O.y+dy;if(O.poly)o.poly=O.poly.map(([x,y])=>[x+dx,y+dy])}
+   else if(sel.k==='w'){o.x1=O.x1+dx;o.y1=O.y1+dy;o.x2=O.x2+dx;o.y2=O.y2+dy}else{o.x=O.x+dx;o.y=O.y+dy}}
+  else{const h=ed.h,c=sp(q,e,o.id);
+   if(sel.k==='w'){const A=h==='a'?{x:O.x2,y:O.y2}:{x:O.x1,y:O.y1},b=snapW(A,q);if(h==='a'){o.x1=b.x;o.y1=b.y}else{o.x2=b.x;o.y2=b.y}delete o.wo}
+   else if(h[0]==='v'){const i=+h.slice(1);o.poly=O.poly.map(v=>v.slice());o.poly[i]=[c.x,c.y];Object.assign(o,bbox(o.poly))}
+   else{let x0=O.x,y0=O.y,x1=O.x+O.w,y1=O.y+O.h;if(h.includes('w'))x0=c.x;if(h.includes('e'))x1=c.x;if(h.includes('n'))y0=c.y;if(h.includes('s'))y1=c.y;
+    o.x=Math.min(x0,x1);o.y=Math.min(y0,y1);o.w=Math.max(4,Math.abs(x1-x0));o.h=Math.max(4,Math.abs(y1-y0))}}
+  drawSvg();return}
+ if(!drag)return;drag.cur=tool==='room'?sp(q,e):q;drawSvg()});
+svg.addEventListener('pointerup',e=>{if(ed){const m=ed.moved;ed=null;if(m){save();refresh()}return}
+ if(!drag)return;const p=P(),a=drag.a,b=drag.cur;drag=null;
+ if(tool==='room'){const w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);if(w>8&&h>8){pushHist(p);const n=p.rooms.filter(r=>r.type==='침실').length+1;const r={id:uid(),x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w,h,type:'침실',name:'침실 '+n};p.rooms.push(r);sel={k:'r',id:r.id};save()}}
+ if(tool==='win'){const e2=snapW(a,b);if(Math.hypot(e2.x-a.x,e2.y-a.y)>8){pushHist(p);const w={id:uid(),x1:a.x,y1:a.y,x2:e2.x,y2:e2.y,kind:'외창 (이중창)',h:1500,sill:900};p.wins.push(w);sel={k:'w',id:w.id};save()}}
+ refresh()});
+function delSel(){const p=P(),o=find();if(!o)return;pushHist(p);const L=sel.k==='r'?p.rooms:sel.k==='w'?p.wins:p.doors;L.splice(L.indexOf(o),1);sel=null;save();refresh()}
+document.addEventListener('keydown',e=>{if(location.hash!=='#plan'||e.target?.closest?.('input,select,textarea'))return;const p=P(),mod=e.ctrlKey||e.metaKey;
+ if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();histGo(e.shiftKey?1:-1);return}if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();histGo(1);return}
+ if(e.key==='Escape'){if(polyPts?.length){polyPts=[];hover=null}else sel=null;drawSvg();panel();lists();return}
+ if(e.key==='Enter'&&tool==='poly'){finishPoly();return}
+ if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();delSel();return}
+ const ar={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(ar&&sel){e.preventDefault();const o=find();if(!o)return;pushHist(p);const m=e.shiftKey?10:1,dx=ar[0]*m,dy=ar[1]*m;
+  if(sel.k==='w'){o.x1+=dx;o.x2+=dx;o.y1+=dy;o.y2+=dy}else{o.x+=dx;o.y+=dy;if(o.poly)o.poly=o.poly.map(([x,y])=>[x+dx,y+dy])}save();drawSvg();lists()}});
+$('hUndo').onclick=()=>histGo(-1);$('hRedo').onclick=()=>histGo(1);
+function find(){const p=P();if(!sel)return null;return(sel.k==='r'?p.rooms:sel.k==='w'?p.wins:p.doors).find(o=>o.id===sel.id)||null}
+function panel(){const p=P(),el=$('panel');
+ if(tool==='scale'){const n=scalePts?.length||0;el.innerHTML=`<b>① 축척 맞추기</b><p class="note">${n<2?`점 ${n}/2 — 치수선 양 끝을 누르세요.`:'두 점 사이의 실제 길이를 넣으세요.'}</p>${n===2?`<div class="row"><input class="num" id="sLen" inputmode="numeric" placeholder="예 4600"> mm <button class="pri" id="sOk">적용</button></div>`:''}${p.scale?`<p class="note">현재 축척: 1px = ${r2(p.scale)} mm</p>`:''}`;
+  if(n===2){$('sOk').onclick=()=>{const L=num($('sLen').value);if(!L)return toast('길이를 mm로 넣어 주세요');const d=Math.hypot(scalePts[1].x-scalePts[0].x,scalePts[1].y-scalePts[0].y);pushHist(p);p.scale=L/d;save();toast('축척을 맞췄습니다');setTool('room');refresh()};$('sLen').focus()}return}
+ const o=find();if(!o){el.innerHTML=`<b>${p.img?'도면 편집':'도면 올리기'}</b><p class="note">${p.img?'도구를 고르고 도면 위에 그리세요. 선택 도구로 항목을 누르면 여기서 고칩니다.':'위의 "도면 올리기"로 평면도 이미지를 넣으세요.'}</p>`+(p.scale?`<p class="note">축척 1px = ${r2(p.scale)} mm</p>`:'');return}
+ const s=p.scale||0,opt=(L,v)=>Object.keys(L).map(k=>`<option ${k===v?'selected':''}>${esc(k)}</option>`).join('');
+ if(sel.k==='r')el.innerHTML=`<b>방</b><div class="row"><label style="flex:1">이름<input id="oName" value="${esc(o.name)}"></label><label style="flex:1">종류<select id="oType">${opt(TYPES,o.type)}</select></label></div>
+  ${o.poly?`<p class="note">다각형 실 · 꼭짓점 손잡이를 끌어 모양을 바꿉니다 · ${s?r2(geom(o,s).A)+'㎡, 둘레 '+r2(geom(o,s).Pm)+'m':''}</p>`:`<div class="row"><label>가로 mm<input class="num" id="oW" inputmode="numeric" value="${s?Math.round(o.w*s):''}"></label><label>세로 mm<input class="num" id="oH" inputmode="numeric" value="${s?Math.round(o.h*s):''}"></label><span class="note">${s?r2(o.w*o.h*s*s/1e6)+'㎡':''}</span></div>`}<div class="row"><button id="oCopy">복제</button><button class="del" id="oDel">지우기 (Delete)</button></div>`;
+ if(sel.k==='w')el.innerHTML=`<b>창</b><div class="row"><label style="flex:1">종류<select id="oKind">${opt(WK,o.kind)}</select></label></div><div class="row"><label>폭 mm<input class="num" id="oWo" inputmode="numeric" value="${esc(o.wo??(s?Math.round(Math.hypot(o.x2-o.x1,o.y2-o.y1)*s):''))}"></label><label>높이 mm<input class="num" id="oHh" inputmode="numeric" value="${esc(o.h)}"></label><label>창대 mm<input class="num" id="oSill" inputmode="numeric" value="${esc(o.sill)}"></label></div><p class="note">높이·창대는 기본값(가정)입니다. 실측하면 고쳐 주세요.</p><div class="row"><button id="oCopy">복제</button><button class="del" id="oDel">지우기 (Delete)</button></div>`;
+ if(sel.k==='d')el.innerHTML=`<b>문</b><div class="row"><label style="flex:1">종류<select id="oDt">${opt(DK,o.type)}</select></label><label>폭 mm<input class="num" id="oDw" inputmode="numeric" value="${esc(o.w??DK[o.type].w)}"></label></div><div class="row"><button id="oCopy">복제</button><button class="del" id="oDel">지우기 (Delete)</button></div>`;
+ const on=(id,f)=>{const e=$(id);if(!e)return;e.addEventListener('focus',()=>pushHist(p));e.addEventListener(e.tagName==='SELECT'?'change':'input',()=>{f(e.value);save();drawSvg();lists()})};
+ on('oName',v=>o.name=v);on('oType',v=>{o.type=v;const n=p.rooms.filter(r=>r.type===v&&r!==o).length+1;if(/^(침실|거실|주방|욕실|발코니|현관|복도|드레스룸|다용도실|실외기실|기타|방)\b/.test(o.name)||!o.name)o.name=v.split(/[\/·]/)[0]+(['침실','욕실','발코니'].includes(v)?' '+n:'');$('oName').value=o.name});
+ on('oW',v=>{const x=num(v);if(x&&s)o.w=x/s});on('oH',v=>{const x=num(v);if(x&&s)o.h=x/s});on('oKind',v=>o.kind=v);on('oWo',v=>o.wo=v);on('oHh',v=>o.h=v);on('oSill',v=>o.sill=v);on('oDt',v=>{o.type=v;o.w=DK[v].w;$('oDw').value=o.w});on('oDw',v=>o.w=v);
+ $('oDel').onclick=delSel;const cp=$('oCopy');if(cp)cp.onclick=()=>{pushHist(p);const c=JSON.parse(JSON.stringify(o)),d=15*p.iw/900;c.id=uid();if(sel.k==='w'){c.x1+=d;c.x2+=d;c.y1+=d;c.y2+=d}else{c.x+=d;c.y+=d;if(c.poly)c.poly=c.poly.map(([x,y])=>[x+d,y+d])}if(c.name)c.name+=' 복사';(sel.k==='r'?p.rooms:sel.k==='w'?p.wins:p.doors).push(c);sel={k:sel.k,id:c.id};save();refresh()}}
+function lists(){const p=P(),s=p.scale||0,c=(k,id)=>sel?.k===k&&sel.id===id?' class="sel"':'';
+ $('nR').textContent=`(${p.rooms.length})`;$('nW').textContent=`(${p.wins.length})`;$('nD').textContent=`(${p.doors.length})`;
+ $('tRooms').innerHTML='<thead><tr><th>이름</th><th>종류</th><th class=n>가로×세로 mm</th><th class=n>㎡</th></tr></thead>'+p.rooms.map(r=>`<tr data-k="r" data-id="${r.id}"${c('r',r.id)}><td>${esc(r.name)}</td><td>${esc(r.type)}</td><td class=n>${s?Math.round(r.w*s).toLocaleString()+'×'+Math.round(r.h*s).toLocaleString():'—'}</td><td class=n>${s?r2(geom(r,s).A):'—'}</td></tr>`).join('');
+ $('tWins').innerHTML='<thead><tr><th>번호</th><th>종류</th><th class=n>폭×높이 mm</th></tr></thead>'+p.wins.map((w,i)=>`<tr data-k="w" data-id="${w.id}"${c('w',w.id)}><td>W${i+1}</td><td>${esc(w.kind)}</td><td class=n>${s||num(w.wo)?Math.round(num(w.wo)||Math.hypot(w.x2-w.x1,w.y2-w.y1)*s).toLocaleString():'—'}×${esc(w.h)}</td></tr>`).join('');
+ $('tDoors').innerHTML='<thead><tr><th>번호</th><th>종류</th><th class=n>폭 mm</th></tr></thead>'+p.doors.map((d,i)=>`<tr data-k="d" data-id="${d.id}"${c('d',d.id)}><td>D${i+1}</td><td>${esc(d.type)}</td><td class=n>${esc(d.w??DK[d.type].w)}</td></tr>`).join('')}
+document.querySelectorAll('#tRooms,#tWins,#tDoors').forEach(t=>t.addEventListener('click',e=>{const r=e.target.closest('tr[data-k]');if(!r)return;sel={k:r.dataset.k,id:r.dataset.id};if(tool!=='sel')setTool('sel');refresh()}));
+$('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t){if(!P().img&&b.dataset.t!=='sel')return toast('먼저 도면을 올려 주세요');setTool(b.dataset.t)}if(b.dataset.z){zoom=Math.min(4,Math.max(1,zoom*(b.dataset.z>0?1.5:1/1.5)));stage.style.width=zoom*100+'%'}});
+$('ch').addEventListener('input',e=>{P().ch=e.target.value;save()});
+$('fImg').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const bmp=await createImageBitmap(f);let w=bmp.width,h=bmp.height,m=Math.min(1,1600/Math.max(w,h));const cv=document.createElement('canvas');let url,qv=.82;
+ for(let i=0;i<6;i++){cv.width=Math.round(w*m);cv.height=Math.round(h*m);const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(bmp,0,0,cv.width,cv.height);url=cv.toDataURL('image/jpeg',qv);if(url.length<190000)break;qv=Math.max(.5,qv-.1);m*=.85}
+ const p=P(),hadScale=p.scale&&p.iw;if(hadScale)p.scale=p.scale*p.iw/cv.width;const kx=p.iw?cv.width/p.iw:1;
+ if(p.iw){p.rooms.forEach(r=>{r.x*=kx;r.y*=kx;r.w*=kx;r.h*=kx});p.wins.forEach(w=>{w.x1*=kx;w.y1*=kx;w.x2*=kx;w.y2*=kx});p.doors.forEach(d=>{d.x*=kx;d.y*=kx})}
+ p.img=url;p.iw=cv.width;p.ih=cv.height;save();refresh();setTool('scale');toast('도면을 올렸습니다. 축척을 맞춰 주세요')}catch(err){toast('이미지를 읽지 못했습니다')}};
+
+/* ================= 실 종류 추정·되돌리기 ================= */
+function guessType(n){n=String(n||'');const T=[[/욕실|화장실|bath|wc|toilet/i,'욕실'],[/거실|living/i,'거실'],[/실외기/i,'실외기실'],[/발코니|베란다|balcony|veranda/i,'발코니'],[/다용도|세탁|utility|laundry/i,'다용도실'],[/주방|식당|식사|부엌|kitchen|dining/i,'주방/식당'],[/드레스|팬트리|창고|수납|dress|pantry|closet|storage/i,'드레스룸·팬트리'],[/현관|entr/i,'현관'],[/복도|홀|hall|corridor/i,'복도'],[/침실|안방|방|bed|room/i,'침실']];for(const [re,t] of T)if(re.test(n))return t;return'기타'}
+let UNDO=null;const snap=p=>({rooms:p.rooms,wins:p.wins,doors:p.doors,scale:p.scale});
+function setUndo(p){UNDO={id:p.id,...JSON.parse(JSON.stringify(snap(p)))};$('bUndo').hidden=false}
+$('bUndo').onclick=()=>{const p=P();if(!UNDO||UNDO.id!==p.id)return;Object.assign(p,{rooms:UNDO.rooms,wins:UNDO.wins,doors:UNDO.doors,scale:UNDO.scale});UNDO=null;$('bUndo').hidden=true;sel=null;save();refresh();toast('가져오기 전으로 되돌렸습니다')};
+const pip=([x,y],P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
+const parea=P=>{let a=0;for(let i=0;i<P.length;i++){const [x1,y1]=P[i],[x2,y2]=P[(i+1)%P.length];a+=x1*y2-x2*y1}return Math.abs(a)/2};
+const bbox=P=>{const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]),x=Math.min(...xs),y=Math.min(...ys);return{x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y}};
+
+/* ================= DXF 가져오기 ================= */
+function parseDXF(txt){const L=txt.split(/\r?\n/),pr=[];for(let i=0;i+1<L.length;i+=2)pr.push([parseInt(L[i]),L[i+1].trim()]);
+ let i=0,sec=null,units=0,cur=null;const blocks={},ents=[];
+ const read=()=>{const e={type:pr[i][1],d:[]};i++;while(i<pr.length&&pr[i][0]!==0){e.d.push(pr[i]);i++}return e};
+ while(i<pr.length){const [c,v]=pr[i];
+  if(c===0&&v==='SECTION'){sec=pr[i+1]?.[1];i+=2;continue}if(c===0&&v==='ENDSEC'){sec=null;i++;continue}
+  if(sec==='HEADER'){if(c===9&&v==='$INSUNITS'&&pr[i+1]){units=parseInt(pr[i+1][1]);i+=2;continue}i++;continue}
+  if(sec==='BLOCKS'&&c===0){if(v==='BLOCK'){const e=read();cur={name:G(e,2),bx:+G(e,10)||0,by:+G(e,20)||0,ents:[]};blocks[cur.name]=cur;continue}if(v==='ENDBLK'){read();cur=null;continue}const e=read();if(cur)cur.ents.push(e);continue}
+  if(sec==='ENTITIES'&&c===0){ents.push(read());continue}i++}
+ return{units,blocks,ents}}
+const G=(e,c)=>{for(const [k,v] of e.d)if(k===c)return v},GA=(e,c)=>e.d.filter(q=>q[0]===c).map(q=>q[1]);
+function walk(list,T,out,BL,depth,L0,dim){for(let k=0;k<list.length;k++){const e=list[k],t=e.type;let lay=G(e,8)||'';if(L0&&(lay==='0'||!lay))lay=L0;
+ if(t==='LINE')out.segs.push({a:T([+G(e,10),+G(e,20)]),b:T([+G(e,11),+G(e,21)]),lay,dim});
+ else if(t==='LWPOLYLINE'){const xs=GA(e,10),ys=GA(e,20);out.polys.push({pts:xs.map((x,j)=>T([+x,+ys[j]])),closed:(+G(e,70)&1)===1,lay,dim})}
+ else if(t==='POLYLINE'){const pts=[],closed=(+G(e,70)&1)===1;k++;while(k<list.length&&list[k].type==='VERTEX'){pts.push(T([+G(list[k],10),+G(list[k],20)]));k++}out.polys.push({pts,closed,lay,dim})}
+ else if(t==='CIRCLE'||t==='ARC'){const cx=+G(e,10),cy=+G(e,20),r=+G(e,40);let a0=t==='ARC'?+G(e,50):0,a1=t==='ARC'?+G(e,51):360;if(a1<a0)a1+=360;const n=Math.max(8,Math.ceil((a1-a0)/10)),pts=[];for(let j=0;j<=n;j++){const a=(a0+(a1-a0)*j/n)*Math.PI/180;pts.push(T([cx+r*Math.cos(a),cy+r*Math.sin(a)]))}out.polys.push({pts,closed:false,arc:1,r,lay,dim})}
+ else if(t==='TEXT'||t==='MTEXT'){let s=(t==='MTEXT'?GA(e,3).join(''):'')+(G(e,1)||'');s=s.replace(/\\P/g,'\n').replace(/\\[A-Za-z][^;\\]*;/g,'').replace(/\\~/g,' ').replace(/[{}]/g,'').replace(/%%[cdp]/gi,'').trim();if(s)out.texts.push({p:T([+G(e,10),+G(e,20)]),s,h:+G(e,40)||0,lay,dim})}
+ else if((t==='INSERT'||t==='DIMENSION')&&depth<4){const b=BL[G(e,2)];if(!b)continue;
+  if(t==='DIMENSION'){walk(b.ents,T,out,BL,depth+1,lay,1);continue}
+  const ix=+G(e,10)||0,iy=+G(e,20)||0,sx=+(G(e,41)??1)||1,sy=+(G(e,42)??1)||1,ro=(+G(e,50)||0)*Math.PI/180,c=Math.cos(ro),sn=Math.sin(ro);
+  const T2=([x,y])=>{x=(x-b.bx)*sx;y=(y-b.by)*sy;return T([ix+x*c-y*sn,iy+x*sn+y*c])};const sub={segs:[],polys:[],texts:[],ins:[]};walk(b.ents,T2,sub,BL,depth+1,lay,dim);
+  out.segs.push(...sub.segs);out.polys.push(...sub.polys.map(q=>({...q,closed:q.closed&&!/door|win|문|창/i.test(G(e,2)||'')})));out.texts.push(...sub.texts);out.ins.push({name:G(e,2)||'',p:T([ix,iy]),sub,lay})}}}
+const isWall=l=>/wall|벽|col|기둥|struct|구조/i.test(l),isWin=l=>/win|창|glaz|sash/i.test(l),isDoor=l=>/door|문|dr\b/i.test(l),isRoomLay=l=>/area|room|space|zone|실|면적|공간/i.test(l);
+/* 벽 기반 실 찾기: 벽·창 마스크 → 거리 변환 → 문 틈을 닫고 라벨에서 채우기 → 원래 크기로 되돌림 → 윤곽선 */
+function chamfer(free,W,H){const D=new Float32Array(W*H);for(let i=0;i<W*H;i++)D[i]=free[i]?1e9:0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!D[i])continue;let d=D[i];if(x>0)d=Math.min(d,D[i-1]+1);if(y>0){d=Math.min(d,D[i-W]+1);if(x>0)d=Math.min(d,D[i-W-1]+1.414);if(x<W-1)d=Math.min(d,D[i-W+1]+1.414)}D[i]=d}
+ for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;if(!D[i])continue;let d=D[i];if(x<W-1)d=Math.min(d,D[i+1]+1);if(y<H-1){d=Math.min(d,D[i+W]+1);if(x<W-1)d=Math.min(d,D[i+W+1]+1.414);if(x>0)d=Math.min(d,D[i+W-1]+1.414)}D[i]=d}return D}
+function trace(M,W,H){let s=-1;for(let i=0;i<W*H;i++)if(M[i]){s=i;break}if(s<0)return[];const at=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&M[y*W+x];
+ const dx=[1,1,0,-1,-1,-1,0,1],dy=[0,1,1,1,0,-1,-1,-1];let x=s%W,y=(s/W)|0,d=6;const out=[[x,y]],sx=x,sy=y;
+ for(let n=0;n<W*H*2;n++){let f=false;for(let k=0;k<8;k++){const dd=(d+k)%8,nx=x+dx[dd],ny=y+dy[dd];if(at(nx,ny)){x=nx;y=ny;d=(dd+6)%8;f=true;break}}if(!f||(x===sx&&y===sy))break;out.push([x,y])}return out}
+function rdp(P,eps){if(P.length<3)return P;let dm=0,id=0;const a=P[0],b=P[P.length-1],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+ for(let i=1;i<P.length-1;i++){const d=Math.abs((b[0]-a[0])*(a[1]-P[i][1])-(a[0]-P[i][0])*(b[1]-a[1]))/L;if(d>dm){dm=d;id=i}}
+ return dm>eps?[...rdp(P.slice(0,id+1),eps).slice(0,-1),...rdp(P.slice(id),eps)]:[a,b]}
+function roomsFromWalls(out,X,W,H,pxmm,labels,Rmm){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);c.strokeStyle='#000';c.lineWidth=2.5;c.beginPath();
+ const anyWall=out.segs.some(s=>isWall(s.lay))||out.polys.some(q=>isWall(q.lay)),bar=l=>anyWall?(isWall(l)||isWin(l)):!/text|dim|anno|furn|가구|hatch|fix|symb/i.test(l);
+ out.segs.forEach(s=>{if(s.dim||!bar(s.lay))return;const A=X(s.a),B=X(s.b);c.moveTo(A[0],A[1]);c.lineTo(B[0],B[1])});
+ out.polys.forEach(q=>{if(q.dim||q.arc||!bar(q.lay)||q.pts.length<2)return;q.pts.forEach((v,j)=>{const A=X(v);j?c.lineTo(A[0],A[1]):c.moveTo(A[0],A[1])});if(q.closed){const A=X(q.pts[0]);c.lineTo(A[0],A[1])}});c.stroke();
+ const im=c.getImageData(0,0,W,H).data,free=new Uint8Array(W*H);for(let i=0;i<W*H;i++)free[i]=im[i*4]>128?1:0;
+ const D=chamfer(free,W,H),R=Math.max(3,Math.round(Rmm/pxmm));
+ const lab=new Int32Array(W*H).fill(-1),seeds=[];
+ labels.forEach((t,li)=>{const [x,y]=X(t.p).map(Math.round);let best=null;for(let r=0;r<=R*2&&!best;r+=2)for(let a=0;a<16&&!best;a++){const qx=Math.round(x+r*Math.cos(a*Math.PI/8)),qy=Math.round(y+r*Math.sin(a*Math.PI/8));if(qx>0&&qy>0&&qx<W&&qy<H&&D[qy*W+qx]>R)best=[qx,qy]}if(best)seeds.push({li,x:best[0],y:best[1]})});
+ const grp=[],st=new Int32Array(W*H);
+ seeds.forEach(sd=>{const s0=sd.y*W+sd.x;if(lab[s0]>=0){grp[lab[s0]].li.push(sd.li);return}const id=grp.length,px=[];let sp=0;st[sp++]=s0;lab[s0]=id;let edge=false;
+  while(sp){const i=st[--sp];px.push(i);const x=i%W,y=(i/W)|0;if(x<2||y<2||x>W-3||y>H-3)edge=true;for(const j of [i-1,i+1,i-W,i+W]){if(j>=0&&j<W*H&&lab[j]<0&&D[j]>R){lab[j]=id;st[sp++]=j}}}
+  grp.push({li:[sd.li],px,edge})});
+ const res=[];grp.forEach((g,id)=>{if(g.edge||g.px.length<20)return;
+  let x0=W,y0=H,x1=0,y1=0;g.px.forEach(i=>{const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y});x0=Math.max(0,x0-R-2);y0=Math.max(0,y0-R-2);x1=Math.min(W-1,x1+R+2);y1=Math.min(H-1,y1+R+2);
+  const bw=x1-x0+1,bh=y1-y0+1,reg=new Uint8Array(bw*bh);g.px.forEach(i=>{reg[(((i/W)|0)-y0)*bw+(i%W-x0)]=1});
+  const Dr=chamfer(reg.map(v=>v?0:1),bw,bh),M=new Uint8Array(bw*bh);for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const k=y*bw+x,gi=(y+y0)*W+x+x0;if(Dr[k]<=R+1&&free[gi]&&(lab[gi]<0||lab[gi]===id))M[k]=1}
+  const Lp=g.li.map(li=>X(labels[li].p));
+  g.li.forEach((li,n)=>{const MM=Lp.length>1?M.map((v,k)=>{if(!v)return 0;const x=k%bw+x0,y=((k/bw)|0)+y0;let b=0,bd=1e18;Lp.forEach((q,m)=>{const d=(q[0]-x)**2+(q[1]-y)**2;if(d<bd){bd=d;b=m}});return b===n?1:0}):M;
+   let cnt=0;for(const v of MM)cnt+=v;if(cnt<20)return;const poly=rdp(trace(MM,bw,bh),1.5).map(([x,y])=>[x+x0,y+y0]);if(poly.length>=3)res.push({name:labels[li].s,poly,li})})});
+ return res}
+async function importDXF(file){const buf=await file.arrayBuffer();if(/^AutoCAD Binary DXF/.test(new TextDecoder('latin1').decode(buf.slice(0,22))))throw new Error('바이너리 DXF는 읽지 못합니다. 캐드에서 ASCII DXF로 저장해 주세요.');
+ let txt;try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){txt=new TextDecoder('euc-kr').decode(buf)}
+ const D=parseDXF(txt);if(!D.ents.length)throw new Error('도면 요소를 찾지 못했습니다.');
+ const out={segs:[],polys:[],texts:[],ins:[]};walk(D.ents,q=>q,out,D.blocks,0,'',0);
+ const pts=[...out.segs.flatMap(s=>[s.a,s.b]),...out.polys.flatMap(q=>q.pts)].filter(q=>isFinite(q[0])&&isFinite(q[1]));if(pts.length<2)throw new Error('선 요소가 없습니다.');
+ const qt=(a,f)=>{const s=a.slice().sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.max(0,Math.floor(s.length*f)))]};
+ const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]),x0=qt(xs,.002),x1=qt(xs,.998),y0=qt(ys,.002),y1=qt(ys,.998),ext=Math.max(x1-x0,y1-y0)||1;
+ let uf={1:25.4,2:304.8,4:1,5:10,6:1000}[D.units];if(!uf)uf=ext<500?1000:1;
+ const M=40,LONG=1600,k=(LONG-2*M)/ext,W=Math.round((x1-x0)*k+2*M),H=Math.round((y1-y0)*k+2*M),X=([x,y])=>[(x-x0)*k+M,(y1-y)*k+M],pxmm=uf/k;
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,W,H);cx.lineWidth=1.3;
+ const stroke=(col,f)=>{cx.strokeStyle=col;cx.beginPath();out.segs.forEach(s=>{if(!f(s.lay,s.dim))return;const A=X(s.a),B=X(s.b);cx.moveTo(A[0],A[1]);cx.lineTo(B[0],B[1])});
+  out.polys.forEach(q=>{if(!f(q.lay,q.dim)||q.pts.length<2)return;q.pts.forEach((v,j)=>{const A=X(v);j?cx.lineTo(A[0],A[1]):cx.moveTo(A[0],A[1])});if(q.closed){const A=X(q.pts[0]);cx.lineTo(A[0],A[1])}});cx.stroke()};
+ stroke('#9aa3a9',(l,d)=>d||!isWall(l));stroke('#111',(l,d)=>!d&&isWall(l));
+ cx.fillStyle='#333';out.texts.forEach(t=>{const fs=Math.max(10,Math.min(26,t.h*k||12)),A=X(t.p),ls=t.s.split('\n');cx.font=fs+'px "Noto Sans KR",sans-serif';ls.forEach((l,j)=>cx.fillText(l,A[0],A[1]+j*fs*1.15))});
+ const p=blankP(file.name.replace(/\.dxf$/i,''));p.img=cv.toDataURL('image/jpeg',.85);p.iw=W;p.ih=H;p.scale=pxmm;
+ const labels=out.texts.filter(t=>!t.dim).map(t=>({p:t.p,s:t.s.split('\n')[0].trim()})).filter(t=>t.s&&guessType(t.s)!=='기타'&&t.s.length<=20&&!/^[\d.,\s㎡m²x×\-+()]+$/i.test(t.s));
+ /* 1) 실 경계 폴리라인이 있는 도면 */
+ const mm2=q=>parea(q.pts)*uf*uf;let C=out.polys.filter(q=>!q.dim&&q.closed&&q.pts.length>=3&&mm2(q)>0.8e6&&mm2(q)<200e6);
+ const pref=C.filter(q=>isRoomLay(q.lay));C=pref.length?pref:C.filter(q=>!isWall(q.lay)&&!isWin(q.lay)&&!isDoor(q.lay)&&!/furn|가구|fix|위생|symb|anno|case|stair|계단|ovhd|hatch|text|dim|equip|설비/i.test(q.lay));
+ const used=new Map(),left=labels.slice(),cen=q=>{const b=bbox(q.pts);return[b.x+b.w/2,b.y+b.h/2]};
+ C.slice().sort((a,b)=>parea(a.pts)-parea(b.pts)).forEach(q=>{const inn=left.filter(t=>pip(t.p,q.pts));if(!inn.length)return;const c=cen(q);inn.sort((a,b)=>Math.hypot(a.p[0]-c[0],a.p[1]-c[1])-Math.hypot(b.p[0]-c[0],b.p[1]-c[1]));used.set(q,inn[0].s);left.splice(left.indexOf(inn[0]),1)});
+ left.forEach(t=>{const cand=C.filter(q=>!used.has(q)).map(q=>({q,d:Math.hypot(t.p[0]-cen(q)[0],t.p[1]-cen(q)[1])})).sort((a,b)=>a.d-b.d)[0];if(cand&&cand.d*uf<4000)used.set(cand.q,t.s)});
+ if(pref.length)pref.forEach((q,i)=>{if(!used.has(q))used.set(q,'실 '+(i+1))});
+ for(const [q,name] of used){const poly=q.pts.map(v=>X(v).map(n=>Math.round(n*10)/10));p.rooms.push({id:uid(),name,type:guessType(name),...bbox(poly),poly})}
+ let how='실 경계선';
+ /* 2) 실 경계가 없으면 벽에서 찾기 */
+ if(!p.rooms.length&&labels.length){how='벽 안쪽 채우기';const r1=roomsFromWalls(out,X,W,H,pxmm,labels,450),miss=labels.filter((t,i)=>!r1.some(r=>r.li===i)),r2=miss.length?roomsFromWalls(out,X,W,H,pxmm,miss,700):[];
+  [...r1,...r2].forEach(r=>p.rooms.push({id:uid(),name:r.name,type:guessType(r.name),...bbox(r.poly),poly:r.poly}))}
+ /* 문: 문 블록, 없으면 문 레이어의 호(반지름 = 문 폭) */
+ out.ins.forEach(n=>{if(/door|문|^d\d|^dr/i.test(n.name)){const a=X(n.p),t=/현관|entr|fire|방화/i.test(n.name)?'현관문':/욕|bath/i.test(n.name)?'욕실문':'실내문';p.doors.push({id:uid(),x:a[0],y:a[1],type:t})}});
+ if(!p.doors.length)out.polys.filter(q=>q.arc&&isDoor(q.lay)&&q.r*uf>=550&&q.r*uf<=1300).forEach(q=>{const b=bbox(q.pts.map(X)),w=Math.round(q.r*uf/50)*50;p.doors.push({id:uid(),x:b.x+b.w/2,y:b.y+b.h/2,type:w>=1000?'현관문':w<=760?'욕실문':'실내문',w})});
+ /* 창: 창 블록, 없으면 창 레이어 요소를 가까운 것끼리 묶음 */
+ const wg=[],addBox=b=>{const g=wg.find(o=>b.x<=o.x+o.w+4&&o.x<=b.x+b.w+4&&b.y<=o.y+o.h+4&&o.y<=b.y+b.h+4);if(g){const nx=Math.min(g.x,b.x),ny=Math.min(g.y,b.y);g.w=Math.max(g.x+g.w,b.x+b.w)-nx;g.h=Math.max(g.y+g.h,b.y+b.h)-ny;g.x=nx;g.y=ny}else wg.push({...b})};
+ out.ins.forEach(n=>{if(/win|창|^w\d|^wd/i.test(n.name)){const sp=[...n.sub.segs.flatMap(s=>[s.a,s.b]),...n.sub.polys.flatMap(q=>q.pts)].map(X);if(sp.length)addBox(bbox(sp))}});
+ if(!wg.length){out.segs.filter(s=>!s.dim&&isWin(s.lay)).forEach(s=>addBox(bbox([X(s.a),X(s.b)])));out.polys.filter(q=>!q.dim&&!q.arc&&isWin(q.lay)).forEach(q=>addBox(bbox(q.pts.map(X))))}
+ wg.filter(b=>Math.max(b.w,b.h)*pxmm>=400).forEach(b=>{const hz=b.w>=b.h,cxp=b.x+b.w/2,cyp=b.y+b.h/2;p.wins.push({id:uid(),x1:hz?b.x:cxp,y1:hz?cyp:b.y,x2:hz?b.x+b.w:cxp,y2:hz?cyp:b.y+b.h,kind:'외창 (이중창)',h:1500,sill:900})});
+ return{p,stat:`실 ${p.rooms.length}개(${how}), 문 ${p.doors.length}개, 창 ${p.wins.length}개를 읽었습니다. 단위 ${({1:'inch',2:'feet',4:'mm',5:'cm',6:'m'})[D.units]||(uf===1000?'m로 추정':'mm로 추정')}`}}
+$('fDxf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(/\.dwg$/i.test(f.name))return toast('DWG는 캐드에서 DXF로 저장해 올려 주세요');
+ $('panel').innerHTML='<b>DXF 읽는 중…</b>';try{const {p,stat}=await importDXF(f);ST.ps[p.id]=p;ST.cur=p.id;sel=null;save();renderAll();setTool('sel');
+  $('panel').innerHTML=`<b>DXF 가져오기 완료</b><p class="note">${esc(stat)}. 실 종류와 이름을 확인하세요. 실이 비어 있으면 ② 방으로 그리면 됩니다 (축척은 이미 맞춰져 있습니다).</p>`;toast(stat)}catch(err){$('panel').innerHTML=`<b>DXF를 읽지 못했습니다</b><p class="note">${esc(err.message||'형식을 확인해 주세요')}</p>`}};
+
+/* ================= AI 자동 인식 (Claude) ================= */
+let SAMPLE=null;(async()=>{try{if(!window.claude)return;const s=await claude.use('sample');if(!s)return;const lim=await s.limits().catch(()=>null);if(lim?.images){SAMPLE=s;renderPlan()}}catch(e){}})();
+const RT=Object.keys(TYPES).join('|'),DT=Object.keys(DK).join('|'),WT=Object.keys(WK).join('|');
+const AIP=`이 이미지는 아파트 또는 주택의 평면도입니다. 좌표는 이미지 왼쪽 위를 (0,0), 오른쪽 아래를 (1000,1000)으로 정규화해 가로·세로 각각 0~1000 정수로 쓰세요.
+아래 형식의 JSON 하나만 답하세요.
+{"dim":{"x1":0,"y1":0,"x2":0,"y2":0,"mm":0} 또는 null,  // 도면에 적힌 치수 가운데 가장 긴 것 하나: 치수선 양 끝 좌표와 값(mm). 전체 폭 합계 치수가 있으면 그것.
+ "rooms":[{"name":"거실","type":"${RT}","x0":0,"y0":0,"x1":0,"y1":0}],  // 각 실의 벽 안쪽 경계 사각형. ㄱ자 실은 사각형 두 개(같은 name). 실끼리 겹치지 않게.
+ "windows":[{"x1":0,"y1":0,"x2":0,"y2":0,"kind":"${WT}"}],  // 창의 양 끝(벽 방향). 발코니와 실 사이 창은 내창.
+ "doors":[{"x":0,"y":0,"type":"${DT}"}]}  // 문 위치(문틀 가운데)
+도면에 실 이름이 적혀 있으면 그 이름을 쓰고, 없으면 용도로 이름을 붙이세요(침실 1, 침실 2 …).`;
+function b64blob(url){const [h,d]=url.split(',');const bin=atob(d),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:h.match(/:(.*?);/)[1]})}
+let aiCtl=null;
+$('bAI').onclick=async()=>{const p=P();if(!SAMPLE||!p.img)return;if(aiCtl){aiCtl.abort();return}
+ aiCtl=new AbortController();$('bAI').textContent='인식 중지';$('panel').innerHTML='<b>AI가 도면을 읽고 있습니다…</b><p class="note">보통 30초~2분 걸립니다. 처음 한 번은 Claude 사용 허락을 묻습니다.</p>';
+ try{const r=await SAMPLE.json(AIP,{images:[b64blob(p.img)],modelTier:'complex',signal:aiCtl.signal});
+  const sx=v=>Math.max(0,Math.min(1000,+v||0))*p.iw/1000,sy=v=>Math.max(0,Math.min(1000,+v||0))*p.ih/1000;setUndo(p);pushHist(p);
+  const rooms=(Array.isArray(r?.rooms)?r.rooms:[]).map(o=>{const x=sx(Math.min(o.x0,o.x1)),y=sy(Math.min(o.y0,o.y1));return{id:uid(),name:String(o.name||'실').slice(0,30),type:TYPES[o.type]?o.type:guessType(o.name),x,y,w:sx(Math.max(o.x0,o.x1))-x,h:sy(Math.max(o.y0,o.y1))-y}}).filter(o=>o.w>4&&o.h>4);
+  const wins=(Array.isArray(r?.windows)?r.windows:[]).map(o=>({id:uid(),x1:sx(o.x1),y1:sy(o.y1),x2:sx(o.x2),y2:sy(o.y2),kind:WK[o.kind]?o.kind:'외창 (이중창)',h:o.kind==='내창'?2100:1500,sill:o.kind==='내창'?100:900})).filter(o=>Math.hypot(o.x2-o.x1,o.y2-o.y1)>4);
+  const doors=(Array.isArray(r?.doors)?r.doors:[]).map(o=>({id:uid(),x:sx(o.x),y:sy(o.y),type:DK[o.type]?o.type:'실내문'}));
+  p.rooms=rooms;p.wins=wins;p.doors=doors;let msg='';
+  const d=r?.dim;if(d&&+d.mm>0){const L=Math.hypot(sx(d.x2)-sx(d.x1),sy(d.y2)-sy(d.y1));if(L>20){if(!p.scale){p.scale=+d.mm/L;msg=` 축척은 도면 치수 ${(+d.mm).toLocaleString()}mm로 맞췄습니다.`}else msg=' 축척은 이미 맞춘 값을 그대로 둡니다.'}}
+  if(!p.scale)msg+=' 치수를 찾지 못해 축척은 직접 맞춰야 합니다.';sel=null;save();refresh();
+  $('panel').innerHTML=`<b>AI 초안 완료</b><p class="note">실 ${rooms.length}개, 창 ${wins.length}개, 문 ${doors.length}개.${esc(msg)} AI가 그린 위치는 대략적이므로 실 크기·종류를 하나씩 확인해 고치세요. 마음에 들지 않으면 "가져오기 되돌리기".</p>`}
+ catch(e){const m={cancelled:'인식을 멈췄습니다.',not_granted:'Claude 사용이 허락되지 않았습니다.',rate_limited:'요청이 많습니다. 잠시 뒤 다시 해 주세요.',invalid_json:'AI 답을 읽지 못했습니다. 다시 시도해 주세요.',image_rejected:'이미지를 보낼 수 없습니다.'}[e?.code]||'AI 인식에 실패했습니다. 다시 시도해 주세요.';
+  $('panel').innerHTML=`<b>AI 자동 인식</b><p class="note">${esc(m)}</p>`;if(['not_granted','sampling_disabled','images_unavailable','not_declared'].includes(e?.code)){SAMPLE=null;$('bAI').hidden=true}}
+ finally{aiCtl=null;$('bAI').textContent='AI 자동 인식'}};
+
+/* ================= 화면 ================= */
+function renderProjects(){$('pSel').innerHTML=Object.values(ST.ps).sort((a,b)=>b.at-a.at).map(p=>`<option value="${p.id}" ${p.id===ST.cur?'selected':''}>${esc(p.name)}</option>`).join('');
+ $('tProj').innerHTML='<thead><tr><th>이름</th><th class=n>면적</th><th class=n>총공사비</th><th></th></tr></thead>'+Object.values(ST.ps).sort((a,b)=>b.at-a.at).map(p=>{const T=totals(p,lines(p));return`<tr${p.id===ST.cur?' class="sel"':''}><td><input data-pn="${p.id}" value="${esc(p.name)}" aria-label="프로젝트 이름"></td><td class=n>${p.scale?r2(Q(p).q.gross)+'㎡':'—'}</td><td class=n>${p.scale?won(T.tot)+'원':'—'}</td><td><div class="row" style="margin:0"><button data-po="${p.id}">열기</button><button class="del" data-pd="${p.id}">삭제</button></div></td></tr>`}).join('')}
+$('tProj').addEventListener('input',e=>{const id=e.target.dataset.pn;if(id){ST.ps[id].name=e.target.value;pend.add(id);save();$('pSel').querySelector(`option[value="${id}"]`).textContent=e.target.value}});
+let arm={};$('tProj').addEventListener('click',e=>{const o=e.target.dataset.po,d=e.target.dataset.pd;if(o){ST.cur=o;sel=null;save();renderAll();location.hash='plan'}
+ if(d){if(Date.now()-(arm[d]||0)>3000){arm[d]=Date.now();return toast('한 번 더 누르면 삭제됩니다')}delete ST.ps[d];pend.add(d);ensure();save();renderAll()}});
+$('pSel').onchange=e=>{ST.cur=e.target.value;sel=null;save();renderAll()};
+$('bNew').onclick=()=>{const p=blankP('새 프로젝트 '+(Object.keys(ST.ps).length+1));ST.ps[p.id]=p;ST.cur=p.id;save();renderAll();location.hash='plan'};
+$('bEx').onclick=()=>{loadExample();renderAll();location.hash='plan'};
+function renderPlan(){const p=P();$('planT').textContent=p.name+' — 도면';$('img').src=p.img||'';$('img').style.display=p.img?'block':'none';$('empty').style.display=p.img?'none':'block';
+ histBtns();$('bAI').hidden=!(SAMPLE&&p.img);$('bUndo').hidden=!(UNDO&&UNDO.id===p.id);
+ if(document.activeElement!==$('ch'))$('ch').value=p.ch;hint();drawSvg();panel();lists()}
+function renderQty(){const p=P(),{q,R}=Q(p);
+ if(!p.scale){$('tQty').innerHTML='<tr><td class="warn">도면에서 축척을 먼저 맞춰 주세요.</td></tr>';$('tRA').innerHTML='';return}
+ if(!document.activeElement?.closest('#tQty'))$('tQty').innerHTML='<thead><tr><th>항목</th><th>단위</th><th class=n>자동 계산</th><th class=n>직접 입력</th></tr></thead>'+QROWS.map(([k,n,u])=>`<tr><td>${n}</td><td>${u}</td><td class=n>${r2(Q({...p,qo:{}}).q[k]??0)}</td><td class=n><input class="num${num(p.qo[k])!=null?' set':''}" inputmode="decimal" data-qo="${k}" value="${esc(p.qo[k]??'')}"></td></tr>`).join('');
+ $('tRA').innerHTML='<thead><tr><th>실</th><th>종류</th><th class=n>㎡</th><th class=n>둘레 m</th></tr></thead>'+R.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.type)}</td><td class=n>${r2(r.A)}</td><td class=n>${r2(r.Pm)}</td></tr>`).join('')}
+$('tQty').addEventListener('input',e=>{const k=e.target.dataset.qo;if(!k)return;const p=P();if(e.target.value==='')delete p.qo[k];else p.qo[k]=e.target.value;e.target.classList.toggle('set',e.target.value!=='');save()});
+$('tQty').addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.closest('#tQty'))renderQty()},0));
+function renderEst(){renderVen();const p=P(),L=lines(p),T=totals(p,L);$('eT').textContent=p.name+' — '+(p.preset||'직접 선택')+' · '+GR[p.grade];
+ $('eTot').innerHTML=p.scale?won(T.tot)+'<small> 원</small>':'<span class="warn" style="font-size:20px">축척을 먼저 맞춰 주세요</span>';
+ $('eKv').innerHTML=[['직접공사비',T.d],['관리·이윤',T.mg],['예비비',T.ct],['부가세 10%',T.vat]].map(([a,b])=>`<b>${a}</b><span>${won(b)}원</span>`).join('')+(p.scale?`<b>전체 ㎡당</b><span>${won(T.tot/Math.max(1,Q(p).q.gross))}원</span>`:'');
+ $('preset').innerHTML=Object.keys(PRESETS).map(k=>`<button data-pr="${esc(k)}" class="${p.preset===k?'on':''}">${esc(k)}</button>`).join('');
+ $('cats').innerHTML=CATS.map(c=>`<label><input type="checkbox" data-cat="${esc(c)}" ${p.cats.includes(c)?'checked':''}>${esc(c)}</label>`).join('');
+ $('grade').innerHTML=GR.map((g,i)=>`<button data-gr="${i}" class="${p.grade===i?'on':''}">${g}</button>`).join('');
+ if(document.activeElement!==$('rMg'))$('rMg').value=p.mg;if(document.activeElement!==$('rCt'))$('rCt').value=p.ct;
+ if(document.activeElement?.closest('#tEst')){L.forEach(l=>{const c=document.querySelector(`[data-amt="${l.id}"]`);if(c)c.textContent=won(l.amt)});return}
+ let g='';$('tEst').innerHTML='<thead><tr><th>포함</th><th>항목</th><th>사양</th><th>단위</th><th class=n>수량</th><th class=n>단가</th><th class=n>금액</th><th>근거</th></tr></thead><tbody>'+L.map(l=>{let h='';if(l.grp!==g){g=l.grp;h=`<tr class="g"><td colspan="8">${esc(g)}</td></tr>`}
+  if(l.extra!=null){const x=p.extra[l.extra],xi=(f,ph,c='')=>`<input class="${c}" data-x="${l.extra}" data-f="${f}" value="${esc(x[f]??'')}" placeholder="${ph}">`;return h+`<tr><td><button class="del" data-xd="${l.extra}">삭제</button></td><td>${xi('n','항목명')}</td><td>${xi('s','사양')}</td><td>${xi('u','단위','num')}</td><td class=n>${xi('q','0','num')}</td><td class=n>${xi('p','0','num')}</td><td class=n data-amt="${l.id}">${won(l.amt)}</td><td></td></tr>`}
+  return h+`<tr class="${l.on?'':'offr'}"><td><input type="checkbox" data-on="${l.id}" ${l.on?'checked':''} aria-label="${esc(l.name)} 포함"></td><td>${esc(l.name)}</td><td class="note">${esc(l.spec)}</td><td>${esc(l.unit)}</td><td class=n><input class="num${l.qSet?' set':''}" inputmode="decimal" data-q="${l.id}" value="${l.q}" title="자동 ${l.auto}"></td><td class=n><input class="num${l.pSet?' set':''}" inputmode="numeric" data-p="${l.id}" value="${l.price}"></td><td class=n data-amt="${l.id}">${won(l.amt)}</td><td><span class="note">${esc(l.gr)}</span></td></tr>`}).join('')+'</tbody>'}
+$('estimate').addEventListener('click',e=>{const p=P(),d=e.target.dataset;if(d.pr){const s=PRESETS[d.pr];p.preset=d.pr;p.cats=s.cats.slice();p.grade=s.grade;if(d.pr.startsWith('부분')&&!num(p.qo.fans))p.qo.fans=1}else if(d.gr!=null){p.grade=+d.gr}else if(d.xd!=null){p.extra.splice(+d.xd,1)}else return;save();renderEst()});
+$('estimate').addEventListener('change',e=>{const p=P(),d=e.target.dataset;if(d.cat){p.cats=e.target.checked?[...new Set([...p.cats,d.cat])]:p.cats.filter(c=>c!==d.cat);p.preset='직접 선택'}else if(d.on){if(e.target.checked)delete p.off[d.on];else p.off[d.on]=true}else return;save();renderEst()});
+$('estimate').addEventListener('input',e=>{const p=P(),t=e.target,d=t.dataset;if(t.id==='rMg')p.mg=t.value;else if(t.id==='rCt')p.ct=t.value;else if(d.q){p.qty[d.q]=t.value;if(t.value==='')delete p.qty[d.q]}else if(d.p){p.po[d.p]=t.value;if(t.value==='')delete p.po[d.p]}else if(d.x!=null)p.extra[d.x][d.f]=t.value;else return;save();renderEst()});
+$('tEst').addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.closest('#tEst'))renderEst()},0));
+$('bAdd').onclick=()=>{P().extra.push({n:'',u:'식',q:1,p:0});save();renderEst()};
+$('bClr').onclick=()=>{const p=P();p.qty={};p.po={};p.off={};save();renderEst();toast('수정한 수량·단가를 지웠습니다')};
+
+/* ================= 내려받기 ================= */
+let DL=null;(async()=>{try{if(window.claude)DL=await claude.use('downloads')}catch(e){}})();
+async function give(filename,data,type){const bin=typeof data!=='string';if(DL){try{await DL.save({filename,data:new Blob([data],{type})});toast(filename+' 저장');return}catch(e){}}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){}
+ if(bin)return toast(filename+' 저장을 시도했습니다');try{await navigator.clipboard.writeText(data);toast('내려받기가 막혀 있어 내용을 복사했습니다')}catch(e){toast(filename+' 저장을 시도했습니다')}}
+const cc=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+$('bCsv').onclick=()=>{const p=P(),L=lines(p),T=totals(p,L);const rows=[['공종','항목','사양','단위','수량','단가','금액','포함','근거']].concat(L.map(l=>[l.grp,l.name,l.spec,l.unit,l.q,l.price,l.on?l.amt:0,l.on?'O':'X',l.gr]),[[],['','직접공사비','','','','',Math.round(T.d)],['','관리·이윤','','','','',Math.round(T.mg)],['','예비비','','','','',Math.round(T.ct)],['','부가세','','','','',Math.round(T.vat)],['','총공사비','','','','',Math.round(T.tot)]]);give(p.name+'_견적.csv','﻿'+rows.map(r=>r.map(cc).join(',')).join('\n'),'text/csv')};
+$('bExp').onclick=()=>{const p=P();give(p.name+'.json',JSON.stringify(p),'application/json')};
+$('fImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const p=JSON.parse(await f.text());if(!p.rooms)throw 0;p.id=uid();ST.ps[p.id]=Object.assign(blankP(),p);ST.cur=p.id;save();renderAll();toast('프로젝트를 불러왔습니다')}catch(err){toast('프로젝트 파일이 아닙니다')}};
+
+/* ================= 견적요청서 ================= */
+const INFO=[['site','단지명·주소'],['area','공급/전용 면적'],['year','준공 연도'],['client','요청자·연락처'],['due','제출기한']];
+const tb=(h,rows)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+function planSvg(p){if(!p.img)return'';const k=p.iw/900;return`<div style="position:relative;max-width:760px"><img src="${p.img}" style="width:100%;display:block"><svg viewBox="0 0 ${p.iw} ${p.ih}" style="position:absolute;inset:0;width:100%;height:100%">${p.wins.map((w,i)=>`<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="#2160c4" stroke-width="${6*k}"/><text x="${(w.x1+w.x2)/2}" y="${(w.y1+w.y2)/2-8*k}" font-size="${14*k}" font-weight="800" fill="#2160c4" stroke="#fff" stroke-width="${3*k}" paint-order="stroke" text-anchor="middle">W${i+1}</text>`).join('')}${p.doors.map((d,i)=>`<circle cx="${d.x}" cy="${d.y}" r="${9*k}" fill="#c4402b"/><text x="${d.x}" y="${d.y-13*k}" font-size="${14*k}" font-weight="800" fill="#c4402b" stroke="#fff" stroke-width="${3*k}" paint-order="stroke" text-anchor="middle">D${i+1}</text>`).join('')}</svg></div>`}
+function buildDoc(){const p=P(),I=p.info||{},{q,R,W}=Q(p),L=lines(p).filter(l=>l.on),s=p.scale||0,today=new Date().toISOString().slice(0,10);
+ return`<h1>견적요청서 — ${esc(p.name)}</h1><p>작성일 ${today} · 제출기한 ${esc(I.due||'(기재)')} · 요청자 ${esc(I.client||'(기재)')}</p>
+<h2>1. 공사 개요</h2>${tb(['항목','내용'],[['현장',I.site||'(기재)'],['면적',I.area||(s?'도면 기준 약 '+r2(q.gross)+'㎡':'(기재)')],['준공 연도',I.year||'(기재)'],['공사 범위',(p.preset||'직접 선택')+' — '+p.cats.join(', ')],['등급',GR[p.grade]],['천장고',(p.ch||2300)+' mm']])}
+<h2>2. 도면 (W 창 · D 문)</h2>${planSvg(p)}
+<h2>3. 실별 면적</h2>${tb(['실','종류','가로×세로 mm','면적 ㎡'],R.map(r=>[r.name,r.type,Math.round(r.W).toLocaleString()+'×'+Math.round(r.H).toLocaleString(),r2(r.A)]))}
+<h2>4. 견적 내역 (단가·금액은 업체 기재, 공급가액)</h2>${tb(['No','공종','항목','사양','단위','수량','단가','금액','비고'],L.map((l,i)=>[i+1,l.grp,l.name,l.spec,l.unit,l.q,'','','']))}
+${p.wins.length&&p.cats.includes('창호')?`<h2>5. 창호 일람표</h2>${tb(['번호','종류','폭 mm','높이 mm','창대 mm'],W.map((w,i)=>['W'+(i+1),w.kind,Math.round(w.W).toLocaleString(),w.H,w.sill??'']))}`:''}
+${p.doors.length?`<h2>문 일람표</h2>${tb(['번호','종류','폭 mm'],p.doors.map((d,i)=>['D'+(i+1),d.type,d.w??DK[d.type].w]))}`:''}
+<h2>견적 조건</h2><ol><li>치수는 평면도 이미지에서 잰 개략값입니다(창 높이·창대는 가정). 실측 후 수량을 고쳐 견적해 주십시오.</li><li>단가는 공급가액으로, 부가세는 합계에서 따로 적어 주십시오.</li><li>철거·폐기물·보양·청소 포함 여부와 자재 브랜드·모델을 비고에 적어 주십시오.</li><li>공사 기간, 견적 유효기간, 하자보수 기간, 대금 지급 조건을 적어 주십시오.</li></ol>
+<h2>견적 제외 (건축주 별도)</h2>${tb(['항목','처리'],SEP)}
+<h2>업체 기재</h2>${tb(['항목','내용'],[['업체명 / 대표자',''],['사업자등록번호 / 면허',''],['담당자 / 연락처',''],['공사 기간 / 착수 가능일',''],['합계 (공급가액 / 부가세)','']])}`}
+function renderRfq(){const p=P();p.info??={};$('info').innerHTML=INFO.map(([k,l])=>`<label class="note">${l}<input data-i="${k}" value="${esc(p.info[k]||'')}"></label>`).join('');$('doc').innerHTML=p.scale?buildDoc():'<p class="warn">도면에서 축척을 먼저 맞춰 주세요.</p>'}
+$('info').addEventListener('input',e=>{const k=e.target.dataset.i;if(!k)return;P().info[k]=e.target.value;save();$('doc').innerHTML=buildDoc()});
+$('bDoc').onclick=()=>{const p=P();if(!p.scale)return toast('축척을 먼저 맞춰 주세요');give(p.name+'_견적요청서.html',`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>견적요청서</title><style>body{font:13px/1.5 "Malgun Gothic",sans-serif;color:#1b2a33;max-width:1000px;margin:24px auto;padding:0 16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #b9c2c8;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eef1f3}h2{font-size:15px;border-bottom:2px solid #1b2a33;margin-top:18px}@page{size:A4;margin:14mm}</style></head><body>${buildDoc()}</body></html>`,'text/html')};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('doc').innerText);toast('본문을 복사했습니다')}catch(e){toast('복사가 막혀 있습니다')}};
+
+/* ================= 단가표 ================= */
+const GRPS=[...new Set(ITEMS.map(it=>it[2]))],today=()=>new Date().toISOString().slice(0,10);
+function renderBook(){if(document.activeElement!==$('adjAll'))$('adjAll').value=ST.adj.all||0;
+ if(!document.activeElement?.closest('#adjGrp'))$('adjGrp').innerHTML=GRPS.map(g=>`<label class="note">${esc(g)} %<input class="num" inputmode="decimal" data-ag="${esc(g)}" value="${esc(ST.adj.grp?.[g]??'')}" placeholder="0"></label>`).join('');
+ const n=Object.keys(ST.book).filter(k=>ST.book[k]?.p?.some(v=>v!=null&&v!=='')).length;$('bkStat').textContent=`고친 항목 ${n}개 / 전체 ${ITEMS.length}개`;
+ if(document.activeElement?.closest('#tBook'))return;let gg='';
+ $('tBook').innerHTML='<thead><tr><th>항목</th><th>단위</th>'+GR.map(g=>`<th class=n>${g}</th>`).join('')+'<th>사양 (표준 등급)</th><th>근거·메모</th><th></th></tr></thead><tbody>'+ITEMS.map(it=>{const [id,,grp,name,unit,,pr,sp,gr]=it,b=ST.book[id]||{};let h='';if(grp!==gg){gg=grp;h=`<tr class="g"><td colspan="${GR.length+5}">${esc(grp)}</td></tr>`}
+  return h+`<tr><td>${esc(name)}</td><td>${esc(unit)}</td>`+GR.map((_,g)=>{const v=b.p?.[g];return`<td class=n><input class="num${v!=null&&v!==''?' set':''}" inputmode="numeric" data-bp="${id}" data-g="${g}" value="${esc(v??pr[g])}"></td>`}).join('')+
+  `<td><input data-bs="${id}" value="${esc(b.s?.[1]??sp[1]??sp[0]??'')}"></td><td><input data-bm="${id}" value="${esc(b.m??'')}" placeholder="${esc(gr)}"></td><td>${b.p||b.s||b.m?`<button data-br="${id}">기본값</button>`:''}</td></tr>`}).join('')+'</tbody>'}
+$('prices').addEventListener('input',e=>{const t=e.target,d=t.dataset;
+ if(t.id==='adjAll')ST.adj.all=t.value;else if(d.ag){ST.adj.grp??={};ST.adj.grp[d.ag]=t.value}
+ else if(d.bp){const b=ST.book[d.bp]??={};b.p??=[null,null,null];const v=num(t.value),def=DEF[d.bp][6][+d.g];b.p[+d.g]=v==null||v===def?null:v;t.classList.toggle('set',b.p[+d.g]!=null);b.at=today()}
+ else if(d.bs){const b=ST.book[d.bs]??={};b.s??=[];b.s[1]=t.value;b.at=today()}else if(d.bm){(ST.book[d.bm]??={}).m=t.value}else return;saveBook();$('bkStat').textContent=''});
+$('prices').addEventListener('click',e=>{const id=e.target.dataset.br;if(id){delete ST.book[id];saveBook();renderBook()}});
+$('tBook').addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.closest('#tBook'))renderBook()},0));
+let bkArm=0;$('bkReset').onclick=()=>{if(Date.now()-bkArm>3000){bkArm=Date.now();return toast('한 번 더 누르면 단가표와 보정이 모두 기본값으로 돌아갑니다')}ST.book={};ST.adj={all:0,grp:{}};saveBook();renderBook();toast('단가표를 기본값으로 되돌렸습니다')};
+$('bkExp').onclick=()=>give('단가표_'+today()+'.json',JSON.stringify({kind:'단가표',at:today(),book:ST.book,adj:ST.adj},null,1),'application/json');
+$('bkImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(o.kind!=='단가표'||typeof o.book!=='object')throw 0;ST.book=o.book;ST.adj=o.adj||{all:0,grp:{}};saveBook();renderBook();toast('단가표를 불러왔습니다')}catch(err){toast('단가표 파일이 아닙니다')}};
+$('bkCsv').onclick=()=>{const rows=[['공종','항목','단위',...GR.map(g=>g+' (보정 전)'),...GR.map(g=>g+' (보정 후)'),'사양(표준)','근거·메모','수정일']].concat(ITEMS.map(it=>{const [id,,grp,name,unit,,pr,sp,gr]=it,b=ST.book[id]||{};return[grp,name,unit,...GR.map((_,g)=>num(b.p?.[g])??pr[g]),...GR.map((_,g)=>bookPrice(id,g)),b.s?.[1]??sp[1]??sp[0]??'',b.m||gr,b.at||'']}));
+ give('단가표_'+today()+'.csv','\ufeff'+rows.map(r=>r.map(cc).join(',')).join('\n'),'text/csv')};
+
+/* ================= 업체 견적 비교 ================= */
+function renderVen(){const p=P();p.vendors??=[];const L=lines(p).filter(l=>l.on&&l.extra==null);
+ if(!p.vendors.length){$('tVen').innerHTML='<tr><td class="note">업체를 추가하면 비교표가 나옵니다.</td></tr>';return}
+ if(document.activeElement?.closest('#tVen')){fillVenTotals(p,L);return}
+ $('tVen').innerHTML='<thead><tr><th>항목</th><th>단위</th><th class=n>수량</th><th class=n>우리 단가</th>'+p.vendors.map((v,i)=>`<th class=n>${esc(v.name)} <button class="del" data-vd="${i}" aria-label="${esc(v.name)} 삭제">×</button></th>`).join('')+'</tr></thead><tbody>'+
+  L.map(l=>{const ps=p.vendors.map(v=>num(v.pr?.[l.id])),mn=Math.min(...ps.filter(x=>x!=null),l.price);
+   return`<tr><td>${esc(l.name)}</td><td>${esc(l.unit)}</td><td class=n>${l.q}</td><td class=n${l.price===mn?' style="color:var(--ok);font-weight:700"':''}>${won(l.price)}</td>`+p.vendors.map((v,i)=>`<td class=n><input class="num${ps[i]!=null&&ps[i]===mn?' set':''}" inputmode="numeric" data-vi="${i}" data-vk="${l.id}" value="${esc(v.pr?.[l.id]??'')}"></td>`).join('')+'</tr>'}).join('')+
+  `<tr class="g"><td colspan="3">직접공사비 합계</td><td class=n data-vt="-1"></td>${p.vendors.map((v,i)=>`<td class=n data-vt="${i}"></td>`).join('')}</tr>`+
+  `<tr><td colspan="4" class="note">이 업체 단가를 단가표(${GR[p.grade]} 등급)에 반영</td>${p.vendors.map((v,i)=>`<td class=n><button data-va="${i}">반영</button></td>`).join('')}</tr></tbody>`;fillVenTotals(p,L)}
+function fillVenTotals(p,L){const our=L.reduce((a,l)=>a+l.amt,0),c=document.querySelector('[data-vt="-1"]');if(c)c.textContent=won(our);
+ p.vendors.forEach((v,i)=>{let t=0,miss=0;L.forEach(l=>{const x=num(v.pr?.[l.id]);if(x==null)miss++;else t+=x*l.q});const el=document.querySelector(`[data-vt="${i}"]`);if(el)el.textContent=won(t)+(miss?` (미기재 ${miss})`:'')+(t&&!miss?` · ${t>our?'+':''}${Math.round((t/our-1)*100)}%`:'')})}
+$('vAdd').onclick=()=>{const p=P(),n=$('vName').value.trim()||('업체 '+((p.vendors?.length||0)+1));(p.vendors??=[]).push({name:n.slice(0,20),pr:{}});$('vName').value='';save();renderVen()};
+$('tVen').addEventListener('input',e=>{const d=e.target.dataset;if(d.vi==null)return;const p=P(),v=p.vendors[+d.vi];v.pr??={};if(e.target.value==='')delete v.pr[d.vk];else v.pr[d.vk]=e.target.value;save();fillVenTotals(p,lines(p).filter(l=>l.on&&l.extra==null))});
+$('tVen').addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.closest('#tVen'))renderVen()},0));
+const vArm={};$('tVen').addEventListener('click',e=>{const p=P(),d=e.target.dataset;
+ if(d.vd!=null){if(Date.now()-(vArm[d.vd]||0)>3000){vArm[d.vd]=Date.now();return toast('한 번 더 누르면 이 업체를 지웁니다')}p.vendors.splice(+d.vd,1);save();renderVen()}
+ if(d.va!=null){const v=p.vendors[+d.va];let n=0;Object.entries(v.pr||{}).forEach(([id,x])=>{const val=num(x);if(val==null||!DEF[id])return;const b=ST.book[id]??={};b.p??=[null,null,null];b.p[p.grade]=val;b.m=`${v.name} 견적 ${today()}`;b.at=today();n++});saveBook();renderEst();toast(`${v.name} 단가 ${n}개를 단가표(${GR[p.grade]})에 반영했습니다`)}});
+
+/* ================= 견적서 ================= */
+const QI=[['client','고객(수신)'],['site','현장 주소'],['title','공사명'],['date','견적일'],['valid','유효기간(일)'],['start','착공 예정일']];
+const CO=[['name','회사명'],['ceo','대표자'],['biz','사업자등록번호'],['tel','연락처'],['addr','주소'],['person','담당자']];
+const COND0='1. 본 견적은 도면 기준 개략 견적이며, 현장 실측 후 수량·금액이 달라질 수 있습니다.\n2. 견적 금액은 부가가치세 포함 금액입니다.\n3. 별도 항목(관리사무소 비용, 가전·가구, 에어컨 배관 등)은 견적에 포함되지 않습니다.\n4. 사양 변경·추가 공사는 별도 협의합니다.\n5. 대금 지급 조건과 하자보수 기간은 계약서에 정합니다.';
+ST.company??={};
+function hanWon(n){n=Math.round(n);if(n<=0)return'영';const d=['','일','이','삼','사','오','육','칠','팔','구'],u=['','십','백','천'],B=['','만','억','조'];let s='',i=0;
+ while(n>0){const part=n%10000;n=Math.floor(n/10000);if(part){let t='',x=part,k=0;while(x>0){const g=x%10;if(g)t=(g===1&&k>0?'':d[g])+u[k]+t;x=Math.floor(x/10);k++}s=t+B[i]+s}i++}return s}
+const addDays=(d0,n)=>{const d=new Date(d0);let k=0;while(k<n){d.setDate(d.getDate()+1);if(d.getDay()!==0)k++}return d},fmt=d=>d.toISOString().slice(0,10);
+/* 공정: [이름, 조건, 기간(일), 앞 공정과 동시 진행] */
+function schedule(p){const {q}=Q(p),has=c=>p.cats.includes(c),g=p.grade,T=[];
+ const add=(n,on,d,par)=>{if(on&&d>0)T.push({n,d:Math.max(1,Math.round(d)),par})};
+ add('보양·철거',true,has('철거')?Math.max(2,Math.ceil(q.gross/40)):(has('바닥')||has('주방')||has('욕실')?2:1));
+ add('설비·전기 배관',has('욕실')||has('주방')||has('전기·조명'),2);add('창호 교체',has('창호'),2,true);
+ add('목공·천장·문틀',has('천장 디자인')||has('실내문·현관문')||has('몰딩'),3);
+ add('욕실 방수·타일·도기',has('욕실'),(g?5:3)+Math.max(0,q.bath-1));
+ add('발코니 타일·탄성코트',has('발코니'),2,true);
+ add('도배',has('도배'),Math.ceil(q.wallDry/120)+1);add('마루·바닥',has('바닥'),Math.ceil(q.wood/60)+1);
+ add('주방 가구 설치',has('주방'),2);add('붙박이 가구·신발장',has('가구'),2,true);add('중문 설치',has('중문'),1,true);
+ add('실내문·현관문 설치',has('실내문·현관문'),1,true);add('조명·콘센트·실링팬 마감',has('전기·조명'),1);add('입주 청소·점검',true,1);
+ let cur=0,ps=0;T.forEach(t=>{if(t.par){t.s=ps}else{t.s=cur;ps=cur}cur=Math.max(cur,t.s+t.d)});return{T,days:cur}}
+function qData(p){const L=lines(p).filter(l=>l.on),T=totals(p,L),G={};L.forEach(l=>{G[l.grp]=(G[l.grp]||0)+l.amt});const sc=schedule(p),q=p.qinfo||{};
+ const st=q.start||fmt(addDays(new Date(),10));return{L,T,G,sc,q,st,end:fmt(addDays(st,Math.max(0,sc.days-1))),no:'Q'+(q.date||fmt(new Date())).replace(/-/g,'')+'-'+p.id.slice(0,4).toUpperCase()}}
+function quoteHTML(p){const {L,T,G,sc,q,st,end,no}=qData(p),C=ST.company,date=q.date||fmt(new Date()),valid=q.valid||30,s=p.scale||0;
+ const tb=(h,rows,cls='')=>`<table${cls}><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${typeof c==='number'?' style="text-align:right"':''}>${esc(typeof c==='number'?won(c):c)}</td>`).join('')}</tr>`).join('')}</table>`;
+ const gantt=`<div style="display:grid;grid-template-columns:150px 1fr;gap:3px 8px;font-size:12px">${sc.T.map(t=>`<div>${esc(t.n)} (${t.d}일)</div><div style="position:relative;height:14px;background:#eef1f3"><div style="position:absolute;left:${t.s/sc.days*100}%;width:${t.d/sc.days*100}%;top:0;bottom:0;background:#9a6534"></div></div>`).join('')}</div>`;
+ return`<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><h1 style="font-size:26px;letter-spacing:.3em">견 적 서</h1><div style="font-size:12px">견적번호 ${no}<br>견적일 ${date} · 유효기간 ${valid}일</div></div>
+<table style="margin-top:10px"><tr><th style="width:14%">수신</th><td style="width:36%">${esc(q.client||'(고객명)')} 귀하</td><th style="width:14%">상호</th><td>${esc(C.name||'(회사명)')}</td></tr>
+<tr><th>현장</th><td>${esc(q.site||'')}</td><th>대표자</th><td>${esc(C.ceo||'')}</td></tr><tr><th>공사명</th><td>${esc(q.title||p.name)}</td><th>사업자번호</th><td>${esc(C.biz||'')}</td></tr>
+<tr><th>공사 범위</th><td>${esc((p.preset||'직접 선택')+' · '+GR[p.grade])}</td><th>연락처</th><td>${esc([C.tel,C.person].filter(Boolean).join(' / '))}</td></tr>
+<tr><th>공사 기간</th><td>${st} ~ ${end} (작업일 ${sc.days}일, 일요일 제외)</td><th>주소</th><td>${esc(C.addr||'')}</td></tr></table>
+<div style="margin:14px 0;padding:12px 14px;border:2px solid #1b2a33;font-size:17px;font-weight:800">합계 금액 : 일금 ${hanWon(T.tot)}원정 (₩${won(T.tot)}) <span style="font-size:12px;font-weight:400">부가세 포함</span></div>
+<h2>1. 공종별 집계</h2>${tb(['공종','금액 (원)','비율'],[...Object.entries(G).map(([g,a])=>[g,a,(a/T.d*100).toFixed(1)+'%']),['직접공사비 계',Math.round(T.d),'100%'],['관리·이윤 ('+(p.mg??12)+'%)',Math.round(T.mg),''],['예비비 ('+(p.ct??5)+'%)',Math.round(T.ct),''],['공급가액 계',Math.round(T.d+T.mg+T.ct),''],['부가가치세 (10%)',Math.round(T.vat),''],['총 합계',Math.round(T.tot),'']])}
+<h2>2. 견적 내역</h2>${tb(['No','공종','항목','사양','단위','수량','단가','금액'],L.map((l,i)=>[i+1,l.grp,l.name,l.spec,l.unit,String(l.q),l.price,l.amt]))}
+<h2>3. 공사 기간·공정표</h2><p style="font-size:12px">착공 ${st} → 준공 ${end} · 작업일 ${sc.days}일 (예정, 자재 수급·현장 여건에 따라 달라질 수 있음)</p>${gantt}
+${s?`<h2>4. 실별 면적 (도면 기준)</h2>${tb(['실','종류','면적 ㎡'],Q(p).R.map(r=>[r.name,r.type,String(r2(r.A))]))}`:''}
+<h2>${s?5:4}. 별도 항목 (견적 미포함)</h2>${tb(['항목','처리'],SEP)}
+<h2>${s?6:5}. 견적 조건·유의사항</h2><div style="white-space:pre-wrap;font-size:13px">${esc(q.cond??COND0)}</div>
+<table style="margin-top:24px"><tr><th style="width:50%">공급자 확인</th><th>고객 확인</th></tr><tr><td style="height:60px">${esc(C.name||'')} (인)</td><td>(인)</td></tr></table>`}
+function renderQuote(){const p=P();p.qinfo??={};
+ if(!document.activeElement?.closest('#qInfo'))$('qInfo').innerHTML=QI.map(([k,l])=>`<label class="note">${l}<input data-qi="${k}" ${k==='date'||k==='start'?'type="date"':''} ${k==='valid'?'inputmode="numeric" placeholder="30"':''} value="${esc(p.qinfo[k]||'')}"></label>`).join('');
+ if(!document.activeElement?.closest('#qCo'))$('qCo').innerHTML=CO.map(([k,l])=>`<label class="note">${l}<input data-co="${k}" value="${esc(ST.company[k]||'')}"></label>`).join('');
+ if(document.activeElement!==$('qCond'))$('qCond').value=p.qinfo.cond??COND0;
+ $('qNote').textContent=p.scale?'':'도면 축척이 없어 면적 기반 수량이 0입니다.';$('qDoc').innerHTML=quoteHTML(p)}
+$('quote').addEventListener('input',e=>{const p=P(),d=e.target.dataset;if(d.qi){p.qinfo[d.qi]=e.target.value;save()}else if(d.co){ST.company[d.co]=e.target.value;bookDirty=true;save()}else if(e.target.id==='qCond'){p.qinfo.cond=e.target.value;save()}else return;$('qDoc').innerHTML=quoteHTML(p)});
+const PRINT_CSS='body{font:13px/1.5 "Malgun Gothic","Noto Sans KR",sans-serif;color:#1b2a33;max-width:1000px;margin:24px auto;padding:0 16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #b9c2c8;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eef1f3}h2{font-size:15px;border-bottom:2px solid #1b2a33;margin-top:18px}@page{size:A4;margin:12mm}@media print{h2{break-after:avoid}tr{break-inside:avoid}}';
+$('qHtml').onclick=()=>{const p=P();give((p.qinfo?.title||p.name)+'_견적서.html',`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>견적서</title><style>${PRINT_CSS}</style></head><body>${quoteHTML(p)}</body></html>`,'text/html')};
+$('qCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('qDoc').innerText);toast('본문을 복사했습니다')}catch(e){toast('복사가 막혀 있습니다')}};
+let XL=null;const loadXLSX=()=>XL||(XL=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>{XL=null;no(new Error('엑셀 모듈을 불러오지 못했습니다'))};document.head.appendChild(sc)}));
+$('qXlsx').onclick=async()=>{const p=P();$('qXlsx').disabled=true;$('qNote').textContent='엑셀 만드는 중…';
+ try{const X=await loadXLSX(),{L,T,G,sc,q,st,end,no}=qData(p),C=ST.company,wb=X.utils.book_new(),N=v=>({t:'n',v:Math.round(v),z:'#,##0'});
+  /* 견적서(요약) */
+  const a=[['견 적 서'],[],['견적번호',no,'','견적일',q.date||fmt(new Date())],['수신',(q.client||'')+' 귀하','','상호',C.name||''],['현장',q.site||'','','대표자',C.ceo||''],['공사명',q.title||p.name,'','사업자번호',C.biz||''],['공사 범위',(p.preset||'직접 선택')+' · '+GR[p.grade],'','연락처',[C.tel,C.person].filter(Boolean).join(' / ')],['공사 기간',`${st} ~ ${end} (작업일 ${sc.days}일)`,'','주소',C.addr||''],[],
+   ['합계 금액',`일금 ${hanWon(T.tot)}원정`,'',N(T.tot),'부가세 포함'],[],['공종','금액 (원)','비율']];
+  const g0=a.length+1;Object.entries(G).forEach(([g,v])=>a.push([g,N(v),{t:'n',v:v/T.d,z:'0.0%'}]));const g1=a.length;
+  a.push(['직접공사비 계',{t:'n',v:Math.round(T.d),f:`SUM(B${g0}:B${g1})`,z:'#,##0'}]);const rd=a.length;
+  a.push([`관리·이윤 (${p.mg??12}%)`,{t:'n',v:Math.round(T.mg),f:`ROUND(B${rd}*${(num(p.mg)??12)/100},0)`,z:'#,##0'}]);const rm=a.length;
+  a.push([`예비비 (${p.ct??5}%)`,{t:'n',v:Math.round(T.ct),f:`ROUND((B${rd}+B${rm})*${(num(p.ct)??5)/100},0)`,z:'#,##0'}]);const rc=a.length;
+  a.push(['부가가치세 (10%)',{t:'n',v:Math.round(T.vat),f:`ROUND((B${rd}+B${rm}+B${rc})*0.1,0)`,z:'#,##0'}]);const rv=a.length;
+  a.push(['총 합계',{t:'n',v:Math.round(T.tot),f:`B${rd}+B${rm}+B${rc}+B${rv}`,z:'#,##0'}]);
+  const s1=X.utils.aoa_to_sheet(a);s1['!cols']=[{wch:16},{wch:44},{wch:4},{wch:14},{wch:30}];s1['!merges']=[{s:{r:0,c:0},e:{r:0,c:4}}];X.utils.book_append_sheet(wb,s1,'견적서');
+  /* 내역서 */
+  const b=[['No','공종','항목','사양','단위','수량','단가','금액']];L.forEach((l,i)=>{const r=i+2;b.push([i+1,l.grp,l.name,l.spec,l.unit,{t:'n',v:l.q},N(l.price),{t:'n',v:l.amt,f:`ROUND(F${r}*G${r},0)`,z:'#,##0'}])});
+  b.push(['','','직접공사비 계','','','','',{t:'n',v:Math.round(T.d),f:`SUM(H2:H${L.length+1})`,z:'#,##0'}]);
+  const s2=X.utils.aoa_to_sheet(b);s2['!cols']=[{wch:5},{wch:10},{wch:30},{wch:40},{wch:6},{wch:9},{wch:12},{wch:14}];X.utils.book_append_sheet(wb,s2,'내역서');
+  /* 공정표 */
+  const c=[['공정','시작일','종료일','작업일']];sc.T.forEach(t=>c.push([t.n,fmt(addDays(st,t.s)),fmt(addDays(st,t.s+t.d-1)),t.d]));c.push([],['착공',st],['준공 예정',end],['총 작업일',sc.days]);
+  const s3=X.utils.aoa_to_sheet(c);s3['!cols']=[{wch:24},{wch:12},{wch:12},{wch:8}];X.utils.book_append_sheet(wb,s3,'공정표');
+  /* 별도·조건 */
+  const d=[['별도 항목 (견적 미포함)','처리'],...SEP,[],['견적 조건·유의사항'],...String(q.cond??COND0).split('\n').map(x=>[x])];const s4=X.utils.aoa_to_sheet(d);s4['!cols']=[{wch:60},{wch:30}];X.utils.book_append_sheet(wb,s4,'별도·조건');
+  const buf=X.write(wb,{type:'array',bookType:'xlsx'});await give((q.title||p.name)+'_견적서.xlsx',new Uint8Array(buf),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');$('qNote').textContent=''}
+ catch(err){$('qNote').textContent=err.message||'엑셀을 만들지 못했습니다'}finally{$('qXlsx').disabled=false}};
+
+/* ================= 빠른 수리비 (경매 물건: 내부 미확인) ================= */
+const QG=[['도배·천장',['wall','ceil']],['바닥',['floorvinyl','fdemo','wood','entry']],['욕실',['silicon','bath']],['주방',['kdemo','kit','ktile']],['샷시',['sash']],['문',['doorfilm','idoor','fdoor','mdoor']],
+ ['조명·전기',['light','outlet','panel','rewire','wire']],['급수 배관',['pipeW']],['난방 배관',['pipeH']],['보일러',['boiler']],['발코니',['btile','bcoat']],['지붕',['roofW','roofR']],['외벽·단열',['extPaint','insul']]];
+const QDEF={kind:'아파트',area:84,year:2000,rooms:3,baths:2,floor:'중간층',ext:'모름',heat:'개별',gfa:'',floors:2,struct:'철근콘크리트',cond:{},notes:[]};
+const isHouse=k=>k==='단독·다가구';
+function qQty(Qi){const A=num(Qi.area)||0,H=isHouse(Qi.kind),F=Math.max(1,num(Qi.floors)||1),GFA=num(Qi.gfa)||A,foot=GFA/F,dry=A*0.83,bal=Qi.ext==='예'||H?0:A*0.11,rooms=num(Qi.rooms)||0,baths=num(Qi.baths)||0;
+ return{gross:A+bal,dry,wood:Math.max(0,dry-2),vinyl:Math.max(0,dry-2),woodNoDemo:Math.max(0,dry-2),entry:2,wallDry:dry*2.4,perimDry:dry*1.13,bath:baths,bathFix:baths,kLen:A<60?4.5:A<100?6.5:7.5,kTile:(A<60?4.5:A<100?6.5:7.5)*.65,kitNoDemo:1,
+  winA:A*(H?0.18:0.24),dIn:rooms+baths,dFilm:rooms+baths+1,dFront:1,dMid:1,shoe:2.4,lights:Math.ceil(dry/3.6)+2,outlets:rooms*5+15,wireQ:1,bal,balCoat:bal*3.5,wasteA:A+bal,
+  pipeWQ:A+bal,pipeHQ:dry,boilerQ:Qi.heat==='개별'?1:0,panelQ:1,rewireQ:A+bal,extWall:H?Math.sqrt(Math.max(foot,1))*4*F*2.8*0.85:0,roof:H?foot*1.15:0,island:0,closet:0,dress:0,fans:0,coffer:0}}
+function qScen(Qi){const age=Math.max(0,new Date().getFullYear()-(num(Qi.year)||2000)),H=isHouse(Qi.kind),C=Qi.cond||{},S={min:[],mid:[],full:[]};
+ const add=(sc,id,g)=>S[sc].push([id,g]);
+ /* 최소: 도배·장판·조명·욕실 보수·청소 */
+ ['prot','wall','ceil','floorvinyl','light','outlet','silicon','clean','waste'].forEach(id=>add('min',id,0));
+ /* 보통: 가성비 등급 + 노후도 */
+ ['prot','fdemo','wood','wall','ceil','kdemo','kit','ktile','light','outlet','doorfilm','clean','waste'].forEach(id=>add('mid',id,0));add('mid','bath',age>=25?1:0);
+ if(age>=20)add('mid','sash',0);if(age>=30)add('mid','pipeW',0);if(Qi.heat==='개별'&&age>=12)add('mid','boiler',0);if(age>=25)add('mid','panel',0);
+ if(H){if(age>=15){add('mid','roofW',0);add('mid','extPaint',0)}}
+ /* 전체: 표준 등급 전체 리모델링 + 노후 설비 */
+ ['demo','prot','wood','entry','wall','ceil','mold','bath','kit','ktile','idoor','fdoor','mdoor','shoe','light','outlet','wire','sash','clean','waste'].forEach(id=>add('full',id,1));
+ if(!(Qi.ext==='예'||H)){add('full','btile',1);add('full','bcoat',1)}if(age>=20)add('full','pipeW',1);if(age>=25)add('full','pipeH',1);if(Qi.heat==='개별')add('full','boiler',1);if(age>=30){add('full','panel',1);add('full','rewire',1)}
+ if(H){add('full',age>=30&&Qi.struct!=='철근콘크리트'?'roofR':'roofW',1);add('full','extPaint',1);if(age>=25)add('full','insul',1)}
+ /* 상태 선택 반영: 양호 → 빼기, 교체 → 보통·전체에 넣기 */
+ const FORCE={바닥:{mid:['fdemo','wood'],full:['wood']},욕실:{mid:['bath'],full:['bath']},주방:{mid:['kdemo','kit','ktile'],full:['kit','ktile']},샷시:{mid:['sash'],full:['sash']},문:{mid:['doorfilm'],full:['idoor']},
+  '조명·전기':{mid:['panel'],full:['panel','rewire']},'급수 배관':{mid:['pipeW'],full:['pipeW']},'난방 배관':{mid:['pipeH'],full:['pipeH']},보일러:{mid:['boiler'],full:['boiler']},발코니:{mid:['bcoat'],full:['btile','bcoat']},
+  지붕:{mid:['roofW'],full:[age>=30?'roofR':'roofW']},'외벽·단열':{mid:['extPaint'],full:['extPaint','insul']},'도배·천장':{mid:['wall','ceil'],full:['wall','ceil']}};
+ QG.forEach(([g,ids])=>{const st=C[g];if(st==='양호')Object.keys(S).forEach(k=>S[k]=S[k].filter(([id])=>!ids.includes(id)));
+  if(st==='교체')['mid','full'].forEach(k=>(FORCE[g]?.[k]||[]).forEach(id=>{if(!S[k].some(x=>x[0]===id))S[k].push([id,k==='full'?1:0])}))});
+ if(!H)Object.keys(S).forEach(k=>S[k]=S[k].filter(([id])=>!['roofW','roofR','extPaint','insul'].includes(id)));Object.keys(S).forEach(k=>{if(S[k].some(x=>x[0]==='rewire'))S[k]=S[k].filter(([id])=>id!=='wire');if(S[k].some(x=>x[0]==='roofR'))S[k]=S[k].filter(([id])=>id!=='roofW')});
+ return{S,age}}
+function qCalc(p){const Qi={...QDEF,...(p.quick||{})},q=qQty(Qi),{S,age}=qScen(Qi),out={};
+ for(const k of ['min','mid','full']){const L=[];S[k].forEach(([id,g])=>{const it=DEF[id];if(!it)return;const qq=r2(q[it[5]]||0);if(!qq)return;const pr=bookPrice(id,g),bk=ST.book[id];L.push({id,grp:it[2],name:it[3],unit:it[4],spec:(bk?.s?.[g])||it[7][g]||it[7][0]||'',q:qq,price:pr,amt:Math.round(qq*pr)})});
+  const T=totals({mg:p.mg,ct:p.ct},L.map(l=>({...l,on:true})));out[k]={L,T}}return{out,age,Qi}}
+const QSC={min:['최소','도배·장판·조명·욕실 보수'],mid:['보통','가성비 마감 + 욕실·주방 + 노후 부분'],full:['전체','전체 리모델링 + 노후 설비']},QBAND={min:[.9,1.25],mid:[.85,1.2],full:[.85,1.2]};
+let qSel='mid';
+const man=v=>Math.round(v/10000).toLocaleString('ko-KR')+'만';
+function renderQuick(){const p=P();p.quick??={...QDEF};const Qi={...QDEF,...p.quick},H=isHouse(Qi.kind);
+ const F=[['kind','유형','seg',['아파트','빌라·다세대','단독·다가구']],['area','전용면적 ㎡ (주택은 바닥면적 합계)','num'],['year','준공 연도 (사용승인)','num'],['rooms','방','num'],['baths','욕실','num'],
+  ['floor','층 위치','sel',['중간층','1층','탑층']],['ext','발코니 확장','sel',['모름','예','아니오']],['heat','난방','sel',['개별','지역·중앙']],...(H?[['gfa','연면적 ㎡','num'],['floors','지상 층수','num'],['struct','구조','sel',['철근콘크리트','조적(벽돌)','목조','경량철골']]]:[]),['memo','메모 (사건번호·소재지)','txt']];
+ if(!document.activeElement?.closest('#qIn'))$('qIn').innerHTML=F.map(([k,l,t,o])=>t==='seg'?`<div style="grid-column:1/-1"><div class="note">${l}</div><div class="seg">${o.map(v=>`<button data-qk="${k}" data-v="${esc(v)}" class="${Qi[k]===v?'on':''}">${esc(v)}</button>`).join('')}</div></div>`:
+  `<label class="note"${t==='txt'?' style="grid-column:1/-1"':''}>${l}${t==='sel'?`<select data-qk="${k}">${o.map(v=>`<option ${Qi[k]===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`:`<input data-qk="${k}" ${t==='num'?'inputmode="decimal"':''} value="${esc(Qi[k]??'')}">`}</label>`).join('');
+ const {out,age}=qCalc(p),A=num(Qi.area)||0;
+ $('qAge').textContent=A?`준공 ${Qi.year}년 · 약 ${age}년 된 ${Qi.kind} · 전용 ${A}㎡ (${(A/3.3058).toFixed(1)}평)`:'면적을 넣어 주세요';
+ const mx=Math.max(...Object.values(out).map(o=>o.T.tot*QBAND.full[1]),1);
+ $('qRes').innerHTML=['min','mid','full'].map(k=>{const t=out[k].T.tot,[a,b]=QBAND[k];return`<button class="qcard${qSel===k?' on':''}" data-qs="${k}"><span class="note">${QSC[k][0]} · ${QSC[k][1]}</span><b>${man(t)} 원</b><span class="note">${man(t*a)} ~ ${man(t*b)} · ㎡당 ${A?won(t/A):'—'}원</span><i style="width:${t/mx*100}%"></i></button>`}).join('');
+ const L=out[qSel].L,T=out[qSel].T;let g='';
+ $('qTab').innerHTML=`<thead><tr><th>항목</th><th>사양</th><th>단위</th><th class=n>수량</th><th class=n>단가</th><th class=n>금액</th></tr></thead><tbody>`+L.map(l=>{let h='';if(l.grp!==g){g=l.grp;h=`<tr class="g"><td colspan="6">${esc(g)}</td></tr>`}return h+`<tr><td>${esc(l.name)}</td><td class="note">${esc(l.spec)}</td><td>${esc(l.unit)}</td><td class=n>${l.q}</td><td class=n>${won(l.price)}</td><td class=n>${won(l.amt)}</td></tr>`}).join('')+
+  `<tr class="g"><td colspan="5">직접공사비 / 관리·이윤·예비비 / 부가세</td><td class=n>${won(T.d)} / ${won(T.mg+T.ct)} / ${won(T.vat)}</td></tr></tbody>`;
+ $('qCond').innerHTML=QG.filter(([g])=>H||!['지붕','외벽·단열'].includes(g)).map(([g])=>{const v=Qi.cond?.[g]||'자동';return`<div class="qc"><span>${esc(g)}</span><div class="seg">${['자동','양호','교체'].map(s=>`<button data-qc="${esc(g)}" data-v="${s}" class="${v===s?'on':''}">${s}</button>`).join('')}</div></div>`}).join('');
+ $('qWarn').textContent=(Qi.floor==='탑층'&&!H?'탑층: 천장 누수 흔적이 있으면 천장 보수를 더하세요. 옥상 방수는 공용부라 보통 관리주체 부담입니다. ':'')+(Qi.floor==='1층'?'1층: 결로·곰팡이·배수 역류 흔적을 확인하세요. ':'')+(age>=30?'30년 이상: 배관·전기 상태에 따라 전체 쪽 금액에 가까울 가능성이 큽니다.':'');$('qNotes').innerHTML=(Qi.notes||[]).map(n=>`<li>${esc(n)}</li>`).join('');$('qAi').hidden=!SAMPLE}
+$('quick').addEventListener('input',e=>{const k=e.target.dataset.qk;if(!k)return;P().quick[k]=e.target.value;save();renderQuick()});
+$('quick').addEventListener('change',e=>{const k=e.target.dataset.qk;if(!k||e.target.tagName!=='SELECT')return;P().quick[k]=e.target.value;save();renderQuick()});
+$('quick').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset||{},p=P();if(d.qk&&d.v){p.quick[d.qk]=d.v;save();renderQuick()}else if(d.qs){qSel=d.qs;renderQuick()}else if(d.qc){p.quick.cond??={};if(d.v==='자동')delete p.quick.cond[d.qc];else p.quick.cond[d.qc]=d.v;save();renderQuick()}});
+$('qCsv').onclick=()=>{const p=P(),{out}=qCalc(p),rows=[['시나리오','공종','항목','사양','단위','수량','단가','금액']];['min','mid','full'].forEach(k=>{out[k].L.forEach(l=>rows.push([QSC[k][0],l.grp,l.name,l.spec,l.unit,l.q,l.price,l.amt]));rows.push([QSC[k][0],'','총액(부가세 포함)','','','','',Math.round(out[k].T.tot)])});give(p.name+'_수리비범위.csv','﻿'+rows.map(r=>r.map(cc).join(',')).join('\n'),'text/csv')};
+$('qNew').onclick=()=>{const p=blankP('경매 물건 '+(Object.keys(ST.ps).length+1));p.quick={...QDEF};ST.ps[p.id]=p;ST.cur=p.id;save();renderAll();location.hash='quick'};
+let qCtl=null;
+$('qAi').onclick=async()=>{const fs=$('qPh').files;if(!SAMPLE)return;if(qCtl){qCtl.abort();return}if(!fs.length)return toast('사진을 먼저 고르세요');const lim=await SAMPLE.limits().catch(()=>null),max=lim?.images?.maxCount||5;
+ const imgs=[...fs].slice(0,max),p=P(),G=QG.map(g=>g[0]).filter(g=>isHouse(p.quick.kind)||!['지붕','외벽·단열'].includes(g));qCtl=new AbortController();$('qAi').textContent='판독 중지';$('qAiMsg').textContent='AI가 사진을 보고 있습니다… (30초~2분)';
+ try{const r=await SAMPLE.json(`다음 사진들은 경매로 나온 ${p.quick.kind}(준공 ${p.quick.year}년)의 내부·외부 사진입니다. 리모델링 수리비를 추정하려고 합니다.
+항목별로 사진에서 보이는 상태를 판정하세요: ${G.join(', ')}.
+각 항목 값은 "양호"(교체 불필요), "교체"(교체·보수 필요), "모름"(사진에 안 보임) 중 하나.
+JSON 하나만 답하세요: {"cond":{"항목":"양호|교체|모름"},"notes":["근거가 되는 관찰 한 줄씩, 최대 8개 (예: 알루미늄 단창 샷시, 욕실 타일 변색·줄눈 오염)"],"ext":"예|아니오|모름"}`,{images:imgs,modelTier:'complex',signal:qCtl.signal});
+  p.quick.cond??={};let n=0;Object.entries(r?.cond||{}).forEach(([g,v])=>{if(G.includes(g)&&(v==='양호'||v==='교체')){p.quick.cond[g]=v;n++}});
+  if(['예','아니오'].includes(r?.ext)&&p.quick.ext==='모름')p.quick.ext=r.ext;p.quick.notes=(Array.isArray(r?.notes)?r.notes:[]).map(x=>String(x).slice(0,120)).slice(0,8);save();renderQuick();
+  $('qAiMsg').textContent=`사진 ${imgs.length}장에서 ${n}개 항목 상태를 판정했습니다. 사진으로 보이지 않는 부분은 '자동'(준공 연도 기준)으로 둡니다.`}
+ catch(err){$('qAiMsg').textContent={cancelled:'판독을 멈췄습니다.',not_granted:'Claude 사용이 허락되지 않았습니다.',rate_limited:'요청이 많습니다. 잠시 뒤 다시 해 주세요.',image_rejected:'사진 형식을 확인해 주세요 (JPG·PNG).'}[err?.code]||'사진 판독에 실패했습니다.'}
+ finally{qCtl=null;$('qAi').textContent='AI 사진 판독'}};
+
+/* ================= 탭 ================= */
+const TABS=['projects','quick','plan','qty','estimate','rfq','quote','prices'];
+function refresh(){renderPlan();renderProjects()}
+function renderAll(){ensure();renderProjects();renderQuick();renderPlan();renderQty();renderEst();renderRfq();renderQuote();renderBook()}
+function route(){const h=location.hash.slice(1),t=TABS.includes(h)?h:'projects';TABS.forEach(x=>$(x).classList.toggle('on',x===t));$('nav').querySelectorAll('a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+t));
+ ({projects:renderProjects,quick:renderQuick,plan:renderPlan,qty:renderQty,estimate:renderEst,rfq:renderRfq,quote:renderQuote,prices:renderBook})[t]();window.scrollTo(0,0)}
+addEventListener('hashchange',route);ensure();renderAll();setTool('sel');route();
+}
+</script></body></html>
