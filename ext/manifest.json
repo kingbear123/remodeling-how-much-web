@@ -1,0 +1,19 @@
+{
+ "manifest_version": 3,
+ "name": "리모델링 얼마? — 탱크옥션 수리비",
+ "version": "0.1.0",
+ "description": "탱크옥션 경매 물건 상세 화면에서 수리비 범위(최소·가성비·표준·전체)를 바로 보여 줍니다.",
+ "content_scripts": [
+  {
+   "matches": [
+    "https://www.tankauction.com/ca/caView.php*",
+    "https://tankauction.com/ca/caView.php*"
+   ],
+   "js": [
+    "engine.js",
+    "content.js"
+   ],
+   "run_at": "document_idle"
+  }
+ ]
+}

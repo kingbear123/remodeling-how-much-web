@@ -1,0 +1,89 @@
+/* 리모델링 얼마? — 탱크옥션 물건 상세 화면에서 수리비 범위 보기 (개인 용도: 지금 보고 있는 화면 한 건만 읽음) */
+(() => {
+  const SITE = 'https://kingbear123.github.io/remodeling-how-much-web/';
+  const R = window.RMQ; if (!R || window.__rmqPanel) return; window.__rmqPanel = true;
+  const man = v => Math.round(v / 10000).toLocaleString('ko-KR') + '만';
+  const num = s => { const m = String(s || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };
+
+  /* ---------- 화면 읽기 ---------- */
+  function cellAfter(re) { const th = [...document.querySelectorAll('th,td')].find(c => re.test(c.textContent.trim())); return th?.nextElementSibling?.textContent.replace(/\s+/g, ' ').trim() || ''; }
+  function read() {
+    const t = document.body.innerText, d = {};
+    d.caseNo = (document.title.match(/(\d{4}타경\d+(\(\d+\))?)/) || [])[1] || (t.match(/\d{4}타경\d+/) || [])[0] || '';
+    d.use = ((t.match(/\d+계\s*\([^)]*\)\s*\n([^\n]+)/) || [])[1] || cellAfter(/^물건용도$/) || '').replace(/\(.*$/, '').trim();
+    d.addr = ((t.match(/\n([^\n]{6,120}?)\s+주소복사/) || [])[1] || '').trim();
+    d.appraisal = num((t.match(/감정가\s*[\t ]*([\d,]{5,})/) || [])[1]);
+    d.minPrice = num((t.match(/최저가\s*[\t ]*([\d,]{5,})/) || [])[1]);
+    d.area = num(cellAfter(/^건물면적$/));
+    d.areaNow = num((t.match(/현황\s*면적은\s*([\d.]+)\s*㎡/) || [])[1]);
+    d.gfa = num(cellAfter(/^연면적$/));
+    const ap = cellAfter(/^사용승인일자$/), y1 = (ap.match(/(19|20)\d{2}/) || [])[0], y2 = (t.match(/사용승인일\s*:\s*((19|20)\d{2})/) || [])[1], y3 = (t.match(/보존등기일\s*:\s*((19|20)\d{2})/) || [])[1];
+    d.year = num(y1 || y2 || y3); d.yearFrom = y1 || y2 ? '사용승인일' : y3 ? '보존등기일' : '';
+    const hh = cellAfter(/^가구\/세대\/호$/).split('/').map(num); d.hh = Math.max(1, ...(hh.filter(x => x != null)));
+    const fl = cellAfter(/^층수/); const fm = fl.match(/(\d+)\s*층\s*\/\s*(\d+)\s*층/); d.floors = fm ? +fm[2] : null;
+    const pos = t.match(/(\d+)층\s*중\s*(\d+)층/); d.floorPos = pos ? (+pos[2] === 1 ? '1층' : +pos[2] === +pos[1] ? '탑층' : '중간층') : '중간층';
+    const st = (t.match(/(철골철근콘크리트|철근콘크리트|콘크리트|연와조|벽돌|조적|블록|시멘트|일반목구조|목구조|목조|경량철골|철골)[^\t\n]{0,24}/) || [])[0] || '';
+    d.structTxt = st;
+    d.struct = /철근|콘크리트/.test(st) ? '철근콘크리트' : /연와|벽돌|조적|블록|시멘트/.test(st) ? '조적(벽돌)' : /목/.test(st) ? '목조' : /경량|철골/.test(st) ? '경량철골' : '';
+    d.roofT = /스레이트|슬레이트/.test(st) ? '슬레이트' : /슬래브|슬라브/.test(st) ? '슬래브' : /기와/.test(st) ? '기와' : /판넬|강판|칼라/.test(st) ? '강판' : /슁글|싱글/.test(st) ? '슁글' : '';
+    d.kind = /아파트/.test(d.use) ? '아파트' : /다세대|연립|도시형|오피스텔/.test(d.use) ? '빌라·다세대' : /단독|다가구|주택/.test(d.use) ? '단독·다가구' : '';
+    d.rural = /(군|읍|면)\s/.test(d.addr) || /\d리\s|리\s\d/.test(d.addr);
+    d.photos = [...document.images].filter(i => /\/FILE\/CA\//.test(i.src)).length;
+    return d;
+  }
+  function toQuick(d, o) {
+    const H = d.kind === '단독·다가구', hh = H ? (o.hh ?? d.hh ?? 1) : 1;
+    const area = o.area ?? (H ? (d.areaNow && d.areaNow > (d.area || 0) ? d.areaNow : (d.area || d.gfa)) : d.area) ?? 0;
+    const per = area / hh, rooms = (per < 40 ? 1 : per < 66 ? 2 : per < 100 ? 3 : 4) * hh, baths = (per < 66 ? 1 : 2) * hh;
+    return { kind: o.kind ?? d.kind ?? '단독·다가구', area, year: o.year ?? d.year ?? 1990, rooms, baths, hh, floors: d.floors || 1, floor: d.floorPos, ext: '모름',
+      heat: o.heat ?? (H && d.rural ? '기름' : '개별 가스'), struct: o.struct ?? (d.struct || '조적(벽돌)'), roofT: o.roofT ?? (d.roofT || '슬래브'), extF: '페인트', cond: {}, notes: [],
+      memo: [d.caseNo, d.addr].filter(Boolean).join(' · ') };
+  }
+
+  /* ---------- 패널 ---------- */
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000';
+  const root = host.attachShadow({ mode: 'open' }); document.documentElement.appendChild(host);
+  root.innerHTML = `<style>
+  :host{all:initial}*{box-sizing:border-box;font-family:"Malgun Gothic","Noto Sans KR",sans-serif}
+  .p{width:340px;max-height:80vh;overflow:auto;background:#fff;color:#1b2a33;border:1px solid #d9dee2;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:13px}
+  .h{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#1b2a33;color:#fff;border-radius:14px 14px 0 0;position:sticky;top:0}.h b{font-size:15px;flex:1}
+  .h button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:2px 8px;cursor:pointer;font-size:12px}
+  .b{padding:10px 12px}.mut{color:#5d6d77;font-size:12px}.warn{color:#b4561f;font-size:12px;margin:6px 0}
+  .g{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}label{font-size:11px;color:#5d6d77;display:block}
+  input,select{width:100%;font-size:13px;padding:5px 6px;border:1px solid #d9dee2;border-radius:7px;color:#1b2a33;background:#fff}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid #eef1f3}.row b{font-size:17px;white-space:nowrap}
+  .row.on{background:#fbf5ee;margin:0 -12px;padding:7px 12px}.row .nm{font-weight:700}.self{color:#2f7d4f;font-size:11px}
+  a.go{display:block;text-align:center;margin-top:10px;padding:9px;border-radius:10px;background:#9a6534;color:#fff;text-decoration:none;font-weight:700}
+  .min{display:none}.p.c .b{display:none}.p.c{width:220px}
+  </style><div class="p" id="p"><div class="h"><b>리모델링 얼마?</b><button id="c">접기</button></div><div class="b" id="b"></div></div>`;
+  const $ = s => root.querySelector(s); const O = {};
+  $('#c').onclick = () => { $('#p').classList.toggle('c'); $('#c').textContent = $('#p').classList.contains('c') ? '펼치기' : '접기'; };
+  function render() {
+    const d = read();
+    if (!d.kind) { $('#b').innerHTML = `<p class="mut">주거용 물건이 아니거나 화면 정보를 아직 읽지 못했습니다. (용도: ${esc(d.use || '없음')})</p>`; return; }
+    const q = toQuick(d, O), { out } = R.qCalc({ quick: q, mg: 12, ct: 5 }), H = q.kind === '단독·다가구';
+    const miss = []; if (!d.year && O.year == null) miss.push('준공 연도'); if (!q.area) miss.push('면적');
+    const opt = (k, arr) => `<select data-k="${k}">${arr.map(v => `<option ${q[k] === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+    $('#b').innerHTML = `<div class="mut">${esc(d.caseNo)} · ${esc(d.use)}<br>${esc(d.addr)}</div>
+      ${miss.length ? `<div class="warn">화면에서 ${miss.join('·')}을(를) 찾지 못했습니다. 아래에 넣어 주세요.</div>` : ''}
+      <div class="g"><div><label>유형</label>${opt('kind', ['단독·다가구', '빌라·다세대', '아파트'])}</div>
+      <div><label>면적 ㎡${d.areaNow && H ? ' (현황 ' + d.areaNow + ')' : ''}</label><input data-k="area" inputmode="decimal" value="${q.area || ''}"></div>
+      <div><label>준공 연도${d.yearFrom ? ' (' + d.yearFrom + ')' : ''}</label><input data-k="year" inputmode="numeric" value="${q.year}"></div>
+      <div><label>난방${d.rural && H && O.heat == null ? ' (추정)' : ''}</label>${opt('heat', ['개별 가스', '기름', '지역·중앙'])}</div>
+      ${H ? `<div><label>세대수</label><input data-k="hh" inputmode="numeric" value="${q.hh}"></div><div><label>구조${d.structTxt ? '' : ' (추정)'}</label>${opt('struct', ['조적(벽돌)', '철근콘크리트', '목조', '경량철골'])}</div>
+      <div><label>지붕${d.roofT ? '' : ' (추정)'}</label>${opt('roofT', ['슬래브', '기와', '강판', '슁글', '슬레이트'])}</div>` : ''}</div>
+      ${['min', 'cheap', 'std', 'full'].map(k => { const o = out[k], t = o.T.tot, [a, b] = R.QBAND[k], sv = t - o.selfTot;
+        return `<div class="row${k === 'cheap' ? ' on' : ''}"><div><span class="nm">${R.QSC[k][0]}</span> <span class="mut">${man(t * a)}~${man(t * b)}</span>${sv > 5e4 ? `<div class="self">셀프 시 약 ${man(o.selfTot)}</div>` : ''}</div><b>${man(t)} 원</b></div>`; }).join('')}
+      ${d.minPrice || d.appraisal ? `<div class="mut" style="margin-top:6px">${d.minPrice ? '최저가 ' + man(d.minPrice) : '감정가 ' + man(d.appraisal)} 대비 가성비 수리비 ${Math.round(out.cheap.T.tot / (d.minPrice || d.appraisal) * 100)}%</div>` : ''}
+      ${H && q.roofT === '슬레이트' ? '<div class="warn">슬레이트(석면) 지붕: 철거는 전문업체·신고 필요, 지자체 지원 사업 확인</div>' : ''}
+      <a class="go" id="go" href="#" target="_blank" rel="noopener">자세히 보기 (항목·상태·견적서) →</a>
+      <div class="mut" style="margin-top:6px">개략 범위입니다. 내부를 볼 수 없으니 사진·현장으로 확인하세요.</div>`;
+    root.querySelectorAll('[data-k]').forEach(el => el.addEventListener('change', () => { const k = el.dataset.k, v = el.value; O[k] = ['area', 'year', 'hh'].includes(k) ? num(v) : v; render(); }));
+    const payload = { name: [d.caseNo, d.use].filter(Boolean).join(' ') || '경매 물건', addr: d.addr, quick: q, notes: [d.structTxt && '구조: ' + d.structTxt, d.minPrice && '최저가 ' + d.minPrice.toLocaleString() + '원', d.appraisal && '감정가 ' + d.appraisal.toLocaleString() + '원'].filter(Boolean) };
+    $('#go').href = SITE + '#import=' + btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  /* 상세 정보는 화면이 열린 뒤 불러오므로, 내용이 생길 때까지 기다렸다가 그림 */
+  let n = 0; const tick = () => { const ok = /건물면적|사용승인/.test(document.body.innerText); if (ok || n++ > 40) render(); else setTimeout(tick, 500); }; tick();
+  new MutationObserver(() => { clearTimeout(window.__rmqT); window.__rmqT = setTimeout(() => { if (!root.activeElement) render(); }, 1500); }).observe(document.body, { childList: true, subtree: false });
+})();

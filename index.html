@@ -194,6 +194,7 @@ const ITEMS=[
 ['elecIn','주택 외부','전기·조명','전기 인입·계량기 증설','식','elecInQ',[600000,800000,1200000],['한전 신청 별도'],'D'],
 ['waterIn','주택 외부','설비','상수·하수 인입 배관 보수','식','waterInQ',[800000,1000000,1500000],[''],'D'],
 ['fence','주택 외부','외부','담장·대문 보수·도장','식','fenceQ',[600000,800000,1200000],[''],'D'],
+['slate','주택 외부','지붕','슬레이트 지붕 철거·석면 처리 + 강판 지붕','m2','roof',[110000,130000,160000],['석면 해체 신고·전문업체 (지자체 지원 확인)'],'D'],
 ];
 const SEP=[['관리사무소 공사 신고·엘리베이터 사용료','단지 관리규약에 따름'],['이웃 공사 동의서','단지 규약에 따라'],['발코니 확장 행위허가·구조 검토','별도'],['에어컨 배관 매립·이전','별도'],['가전·가구(소파·침대 등)','별도'],['설계·디자인비','업체 조건에 따라'],['이사·보관 비용','별도']];
 
@@ -695,6 +696,7 @@ function qScen(Qi){const age=Math.max(0,new Date().getFullYear()-(num(Qi.year)||
  QG.forEach(([g,ids])=>{const st=C[g];if(st==='양호')Object.keys(S).forEach(k=>S[k]=S[k].filter(([id])=>!ids.includes(id)));
   if(st==='교체')['cheap','std','full'].forEach(k=>(FORCE[g]?.[k]||[]).forEach(id=>add(k,id,k==='full'?1:0)))});
  if(!H)Object.keys(S).forEach(k=>S[k]=S[k].filter(([id])=>!['roofW','roofR','extPaint','extPart','insul','insulCeil','leak','fence','elecIn','waterIn'].includes(id)));
+ if(H&&Qi.roofT==='슬레이트'){S.cheap=S.cheap.filter(([id])=>id!=='roofW');['std','full'].forEach(k=>{S[k]=S[k].filter(([id])=>id!=='roofW'&&id!=='roofR');add(k,'slate',k==='full'?1:0)})}
  Object.keys(S).forEach(k=>{const has=id=>S[k].some(x=>x[0]===id),drop=(a,b)=>{if(has(a))S[k]=S[k].filter(([id])=>id!==b)};drop('rewire','wire');drop('roofR','roofW');drop('sash','glass');drop('sash','sashFix');drop('glass','sashFix');drop('bath','bathParts');drop('bath','bathCeil');drop('kit','kitFilm');drop('wood','floorvinyl');drop('boilerConv','boiler');drop('extPaint','extPart')});
  return{S,age}}
 function qCalc(p){const Qi={...QDEF,...(p.quick||{})},q=qQty(Qi),{S,age}=qScen(Qi),out={};
@@ -705,7 +707,7 @@ let qSel='cheap';
 const man=v=>Math.round(v/10000).toLocaleString('ko-KR')+'만';
 function renderQuick(){const p=P();p.quick??={...QDEF};const Qi={...QDEF,...p.quick},H=isHouse(Qi.kind);
  const F=[['kind','유형','seg',['단독·다가구','빌라·다세대','아파트']],['area',H?'연면적 합계 ㎡ (건축물대장)':'전용면적 ㎡','num'],['year','준공 연도 (사용승인일)','num'],['rooms','방 (전체)','num'],['baths','욕실 (전체)','num'],
-  ...(H?[['hh','세대수 (다가구)','num'],['floors','지상 층수','num'],['struct','구조','sel',['조적(벽돌)','철근콘크리트','목조','경량철골']],['roofT','지붕','sel',['슬래브','기와','강판','슁글']],['extF','외벽 마감','sel',['페인트','벽돌','드라이비트','석재·타일']]]:[['floor','층 위치','sel',['중간층','1층','탑층']],['ext','발코니 확장','sel',['모름','예','아니오']]]),
+  ...(H?[['hh','세대수 (다가구)','num'],['floors','지상 층수','num'],['struct','구조','sel',['조적(벽돌)','철근콘크리트','목조','경량철골']],['roofT','지붕','sel',['슬래브','기와','강판','슁글','슬레이트']],['extF','외벽 마감','sel',['페인트','벽돌','드라이비트','석재·타일']]]:[['floor','층 위치','sel',['중간층','1층','탑층']],['ext','발코니 확장','sel',['모름','예','아니오']]]),
   ['heat','난방','sel',['개별 가스','기름','지역·중앙']],['memo','메모 (사건번호·소재지)','txt']];
  if(!document.activeElement?.closest('#qIn'))$('qIn').innerHTML=F.map(([k,l,t,o])=>t==='seg'?`<div style="grid-column:1/-1"><div class="note">${l}</div><div class="seg">${o.map(v=>`<button data-qk="${k}" data-v="${esc(v)}" class="${Qi[k]===v?'on':''}">${esc(v)}</button>`).join('')}</div></div>`:
   `<label class="note"${t==='txt'?' style="grid-column:1/-1"':''}>${l}${t==='sel'?`<select data-qk="${k}">${o.map(v=>`<option ${Qi[k]===v?'selected':''}>${esc(v)}</option>`).join('')}</select>`:`<input data-qk="${k}" ${t==='num'?'inputmode="decimal"':''} value="${esc(Qi[k]??'')}">`}</label>`).join('');
@@ -718,7 +720,7 @@ function renderQuick(){const p=P();p.quick??={...QDEF};const Qi={...QDEF,...p.qu
   `<tr class="g"><td colspan="5">직접공사비 / 관리·이윤·예비비 / 부가세</td><td class=n>${won(T.d)} / ${won(T.mg+T.ct)} / ${won(T.vat)}</td></tr></tbody>`;
  $('qCond').innerHTML=QG.filter(([g])=>H?g!=='발코니':!HOUSE_G.includes(g)).map(([g])=>{const v=Qi.cond?.[g]||'자동';return`<div class="qc"><span>${esc(g)}</span><div class="seg">${['자동','양호','교체'].map(s=>`<button data-qc="${esc(g)}" data-v="${s}" class="${v===s?'on':''}">${s}</button>`).join('')}</div></div>`}).join('');
  $('qWarn').textContent=(!H&&Qi.floor==='탑층'?'탑층: 천장 누수 흔적이 있으면 천장 보수를 더하세요. 옥상 방수는 공용부라 보통 관리주체 부담입니다. ':'')+(!H&&Qi.floor==='1층'?'1층: 결로·곰팡이·배수 역류 흔적을 확인하세요. ':'')+
-  (H&&Qi.heat==='기름'?'기름보일러: 가스 보일러로 바꾸려면 도시가스 인입 가능 여부와 인입 공사비(별도)를 확인하세요. ':'')+(H&&Qi.struct!=='철근콘크리트'?'조적·목조·경량철골: 지붕·외벽·단열을 5년 이르게 넣었습니다. ':'')+(age>=30?'30년 이상: 배관·전기 상태에 따라 표준·전체 쪽 금액에 가까울 수 있습니다.':'');
+  (H&&Qi.roofT==='슬레이트'?'슬레이트 지붕(석면): 철거는 석면 해체 신고와 전문업체가 필요합니다. 시·군청의 슬레이트 처리 지원 사업으로 철거비 일부를 지원받을 수 있습니다. 가성비 단계는 지붕을 그대로 두고 누수만 손봅니다. ':'')+(H&&Qi.heat==='기름'?'기름보일러: 가스 보일러로 바꾸려면 도시가스 인입 가능 여부와 인입 공사비(별도)를 확인하세요. ':'')+(H&&Qi.struct!=='철근콘크리트'?'조적·목조·경량철골: 지붕·외벽·단열을 5년 이르게 넣었습니다. ':'')+(age>=30?'30년 이상: 배관·전기 상태에 따라 표준·전체 쪽 금액에 가까울 수 있습니다.':'');
  $('qNotes').innerHTML=(Qi.notes||[]).map(n=>`<li>${esc(n)}</li>`).join('');$('qAi').hidden=!SAMPLE}
 $('quick').addEventListener('input',e=>{const k=e.target.dataset.qk;if(!k)return;P().quick[k]=e.target.value;save();renderQuick()});
 $('quick').addEventListener('change',e=>{const k=e.target.dataset.qk;if(!k||e.target.tagName!=='SELECT')return;P().quick[k]=e.target.value;save();renderQuick()});
@@ -746,6 +748,9 @@ function refresh(){renderPlan();renderProjects()}
 function renderAll(){ensure();renderProjects();renderQuick();renderPlan();renderQty();renderEst();renderRfq();renderQuote();renderBook()}
 function route(){const h=location.hash.slice(1),t=TABS.includes(h)?h:'projects';TABS.forEach(x=>$(x).classList.toggle('on',x===t));$('nav').querySelectorAll('a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+t));
  ({projects:renderProjects,quick:renderQuick,plan:renderPlan,qty:renderQty,estimate:renderEst,rfq:renderRfq,quote:renderQuote,prices:renderBook})[t]();window.scrollTo(0,0)}
-addEventListener('hashchange',route);ensure();renderAll();setTool('sel');route();
+function importHash(){const h=location.hash;if(!h.startsWith('#import='))return false;try{const b=h.slice(8).replace(/-/g,'+').replace(/_/g,'/'),j=JSON.parse(decodeURIComponent(escape(atob(b))));
+ const p=blankP(String(j.name||'경매 물건').slice(0,60));p.quick={...QDEF,...(j.quick||{}),cond:{},notes:Array.isArray(j.notes)?j.notes.map(x=>String(x).slice(0,160)).slice(0,10):[]};['kind','heat','struct','roofT','floor','ext','extF'].forEach(k=>{if(p.quick[k]!=null)p.quick[k]=String(p.quick[k])});
+ p.info={site:String(j.addr||'').slice(0,120)};p.qinfo={site:String(j.addr||'').slice(0,120),title:p.name};ST.ps[p.id]=p;ST.cur=p.id;save();history.replaceState(null,'','#quick');toast('물건 정보를 가져왔습니다');return true}catch(e){toast('물건 정보를 읽지 못했습니다');history.replaceState(null,'','#quick');return true}}
+addEventListener('hashchange',()=>{if(importHash())renderAll();route()});importHash();ensure();renderAll();setTool('sel');route();
 }
 </script></body></html>
