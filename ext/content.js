@@ -1,7 +1,8 @@
 /* 리모델링 얼마? — 탱크옥션 물건 상세 화면에서 수리비 범위 보기 (개인 용도: 지금 보고 있는 화면 한 건만 읽음) */
 (() => {
   const SITE = 'https://kingbear123.github.io/remodeling-how-much-web/';
-  const R = window.RMQ; if (!R || window.__rmqPanel) return; window.__rmqPanel = true;
+  if (window.__rmqPanel) return; window.__rmqPanel = true;
+  const R = window.RMQ;
   const man = v => Math.round(v / 10000).toLocaleString('ko-KR') + '만';
   const num = s => { const m = String(s || '').replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; };
 
@@ -45,8 +46,12 @@
   }
 
   /* ---------- 패널 ---------- */
-  const host = document.createElement('div'); host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483000';
-  const root = host.attachShadow({ mode: 'open' }); document.documentElement.appendChild(host);
+  /* 사이트 CSS·스크립트에 덜 휘둘리도록 전용 태그 + 강제 스타일, 지워지면 다시 붙임 */
+  const host = document.createElement('rmq-panel');
+  host.style.cssText = 'all:initial!important;display:block!important;position:fixed!important;right:16px!important;bottom:16px!important;z-index:2147483647!important;visibility:visible!important;opacity:1!important';
+  const root = host.attachShadow({ mode: 'open' });
+  const attach = () => { const par = document.body || document.documentElement; if (host.parentNode !== par) par.appendChild(host); };
+  attach(); new MutationObserver(attach).observe(document.documentElement, { childList: true, subtree: true });
   root.innerHTML = `<style>
   :host{all:initial}*{box-sizing:border-box;font-family:"Malgun Gothic","Noto Sans KR",sans-serif}
   .p{width:340px;max-height:80vh;overflow:auto;background:#fff;color:#1b2a33;border:1px solid #d9dee2;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:13px}
@@ -89,6 +94,8 @@
   }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   /* 상세 정보는 화면이 열린 뒤 불러오므로, 내용이 생길 때까지 기다렸다가 그림 */
-  let n = 0; const tick = () => { const ok = /건물면적|사용승인/.test(document.body.innerText); if (ok || n++ > 40) render(); else setTimeout(tick, 500); }; tick();
-  new MutationObserver(() => { clearTimeout(window.__rmqT); window.__rmqT = setTimeout(() => { if (!root.activeElement) render(); }, 1500); }).observe(document.body, { childList: true, subtree: false });
+  const safe = () => { try { if (!R) throw new Error('계산 모듈(engine.js)을 불러오지 못했습니다'); render(); } catch (e) { $('#b').innerHTML = `<p class="warn">패널 오류: ${esc(e && e.message || e)}</p><p class="mut">이 문구를 캡처해 알려주세요.</p>`; } };
+  $('#b').innerHTML = '<p class="mut">물건 정보를 읽는 중…</p>';
+  let n = 0; const tick = () => { const ok = /건물면적|사용승인/.test(document.body ? document.body.innerText : ''); if (ok || n++ > 40) safe(); else setTimeout(tick, 500); }; tick();
+  let last = 0; new MutationObserver(() => { clearTimeout(window.__rmqT); window.__rmqT = setTimeout(() => { if (!root.activeElement && Date.now() - last > 3000) { last = Date.now(); safe(); } }, 1500); }).observe(document.body || document.documentElement, { childList: true, subtree: false });
 })();
