@@ -34,7 +34,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.
 .view{overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff;max-height:74vh}
 .stage{position:relative;width:100%}.stage img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}.stage svg{position:absolute;inset:0;width:100%;height:100%}
 .stage.draw svg{touch-action:none;cursor:crosshair}.stage svg [data-k],.stage svg .hd{touch-action:none}.stage:not(.draw) svg [data-k]{cursor:move}.stage svg .hd{cursor:pointer}
-.empty{padding:40px 20px;text-align:center;color:#5d6d77}
+.empty{padding:40px 20px;text-align:center;color:#5d6d77}.view.drag{outline:3px dashed var(--oak);outline-offset:-6px}
 .lab{font:800 13px "Noto Sans KR",sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px;fill:#1b2a33;pointer-events:none}
 .side{display:grid;gap:12px}.side .card{padding:12px}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
@@ -71,10 +71,13 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.
 <h3>시나리오 내역</h3><div class="row"><button id="qCsv">세 시나리오 CSV 내려받기</button><a class="btn" href="#plan">도면으로 정밀 견적 →</a></div><div class="scroll"><table id="qTab" class="stack"></table></div>
 <p class="note">개략 범위입니다. 수량은 전용면적에서 비율로 추정했고(벽 = 실 면적 × 2.4, 창 = 전용 × 0.24 등), 단가는 단가표를 따릅니다. 실제 공사비는 현장 확인과 업체 견적으로 확정하세요.</p></section>
 <section id="plan"><h2 id="planT">도면</h2>
-<div class="tools" id="tools"><label class="btn">도면 이미지<input type="file" id="fImg" accept="image/*" hidden></label><label class="btn">DXF 도면<input type="file" id="fDxf" accept=".dxf" hidden></label><button id="bAI" hidden>AI 자동 인식</button><button id="bUndo" hidden>가져오기 되돌리기</button>
+<div class="tools" id="tools"><label class="btn pri">도면 이미지 올리기<input type="file" id="fImg" accept="image/*" hidden></label><label class="btn">DXF 올리기<input type="file" id="fDxf" accept=".dxf" hidden></label><button id="bAI" hidden>AI 자동 인식</button><button id="bUndo" hidden>가져오기 되돌리기</button>
 <button data-t="sel">선택</button><button data-t="scale">① 축척</button><button data-t="room">② 방</button><button data-t="poly">②′ ㄱ자 방</button><button data-t="win">③ 창</button><button data-t="door">④ 문</button><button id="hUndo" aria-label="되돌리기 (Ctrl+Z)" title="되돌리기 (Ctrl+Z)">↶</button><button id="hRedo" aria-label="다시 (Ctrl+Y)" title="다시 (Ctrl+Y)">↷</button>
 <button data-z="-1" aria-label="축소">－</button><button data-z="1" aria-label="확대">＋</button></div>
-<div class="g2"><div><div class="view" id="view"><div class="stage" id="stage"><img id="img" alt="평면도"><svg id="svg"></svg></div><div class="empty" id="empty">도면 이미지를 올려 주세요 (JPG·PNG). 휴대폰 사진도 됩니다.</div></div>
+<div class="g2"><div><div class="view" id="view"><div class="stage" id="stage"><img id="img" alt="평면도"><svg id="svg"></svg></div><div class="empty" id="empty"><b style="display:block;font-size:18px;color:#1b2a33;margin-bottom:6px">평면도를 올려 주세요</b>
+<span>탱크옥션 '개황도(내부 구조도)'·네이버 평면도 캡처·휴대폰 사진(JPG·PNG), 또는 캐드 DXF 파일</span>
+<div class="row" style="justify-content:center;margin-top:14px"><label class="btn pri" for="fImg">평면도 이미지 올리기</label><label class="btn" for="fDxf" style="background:#fff;color:#1b2a33">DXF 올리기</label></div>
+<span style="display:block;margin-top:8px;font-size:13px">파일을 이 칸에 끌어다 놓아도 됩니다. 이미지는 캡처 후 Ctrl+V로 붙여 넣어도 됩니다.</span></div></div>
 <p class="note" id="hint"></p></div>
 <div class="side"><div class="card" id="panel"></div><div class="card"><b>천장고</b><div class="row"><input class="num" id="ch" inputmode="numeric"> mm</div></div>
 <div class="card"><b>방 <span id="nR"></span></b><div class="scroll"><table id="tRooms" class="stack"></table></div></div>
@@ -327,7 +330,7 @@ function find(){const p=P();if(!sel)return null;return(sel.k==='r'?p.rooms:sel.k
 function panel(){const p=P(),el=$('panel');
  if(tool==='scale'){const n=scalePts?.length||0;el.innerHTML=`<b>① 축척 맞추기</b><p class="note">${n<2?`점 ${n}/2 — 치수선 양 끝을 누르세요.`:'두 점 사이의 실제 길이를 넣으세요.'}</p>${n===2?`<div class="row"><input class="num" id="sLen" inputmode="numeric" placeholder="예 4600"> mm <button class="pri" id="sOk">적용</button></div>`:''}${p.scale?`<p class="note">현재 축척: 1px = ${r2(p.scale)} mm</p>`:''}`;
   if(n===2){$('sOk').onclick=()=>{const L=num($('sLen').value);if(!L)return toast('길이를 mm로 넣어 주세요');const d=Math.hypot(scalePts[1].x-scalePts[0].x,scalePts[1].y-scalePts[0].y);pushHist(p);p.scale=L/d;save();toast('축척을 맞췄습니다');setTool('room');refresh()};$('sLen').focus()}return}
- const o=find();if(!o){el.innerHTML=`<b>${p.img?'도면 편집':'도면 올리기'}</b><p class="note">${p.img?'도구를 고르고 도면 위에 그리세요. 선택 도구로 항목을 누르면 여기서 고칩니다.':'위의 "도면 올리기"로 평면도 이미지를 넣으세요.'}</p>`+(p.scale?`<p class="note">축척 1px = ${r2(p.scale)} mm</p>`:'');return}
+ const o=find();if(!o){el.innerHTML=`<b>${p.img?'도면 편집':'도면 올리기'}</b><p class="note">${p.img?'도구를 고르고 도면 위에 그리세요. 선택 도구로 항목을 누르면 여기서 고칩니다.':'왼쪽 칸이나 위의 "도면 이미지 올리기"로 평면도를 넣으세요. 도면 없이 금액만 보려면 "빠른 수리비" 탭을 쓰세요.'}</p>`+(p.scale?`<p class="note">축척 1px = ${r2(p.scale)} mm</p>`:'');return}
  const s=p.scale||0,opt=(L,v)=>Object.keys(L).map(k=>`<option ${k===v?'selected':''}>${esc(k)}</option>`).join('');
  if(sel.k==='r')el.innerHTML=`<b>방</b><div class="row"><label style="flex:1">이름<input id="oName" value="${esc(o.name)}"></label><label style="flex:1">종류<select id="oType">${opt(TYPES,o.type)}</select></label></div>
   ${o.poly?`<p class="note">다각형 실 · 꼭짓점 손잡이를 끌어 모양을 바꿉니다 · ${s?r2(geom(o,s).A)+'㎡, 둘레 '+r2(geom(o,s).Pm)+'m':''}</p>`:`<div class="row"><label>가로 mm<input class="num" id="oW" inputmode="numeric" value="${s?Math.round(o.w*s):''}"></label><label>세로 mm<input class="num" id="oH" inputmode="numeric" value="${s?Math.round(o.h*s):''}"></label><span class="note">${s?r2(o.w*o.h*s*s/1e6)+'㎡':''}</span></div>`}<div class="row"><button id="oCopy">복제</button><button class="del" id="oDel">지우기 (Delete)</button></div>`;
@@ -480,6 +483,13 @@ $('bAI').onclick=async()=>{const p=P();if(!SAMPLE||!p.img)return;if(aiCtl){aiCtl
  catch(e){const m={cancelled:'인식을 멈췄습니다.',not_granted:'Claude 사용이 허락되지 않았습니다.',rate_limited:'요청이 많습니다. 잠시 뒤 다시 해 주세요.',invalid_json:'AI 답을 읽지 못했습니다. 다시 시도해 주세요.',image_rejected:'이미지를 보낼 수 없습니다.'}[e?.code]||'AI 인식에 실패했습니다. 다시 시도해 주세요.';
   $('panel').innerHTML=`<b>AI 자동 인식</b><p class="note">${esc(m)}</p>`;if(['not_granted','sampling_disabled','images_unavailable','not_declared'].includes(e?.code)){SAMPLE=null;$('bAI').hidden=true}}
  finally{aiCtl=null;$('bAI').textContent='AI 자동 인식'}};
+
+/* ================= 끌어다 놓기·붙여넣기 ================= */
+function feed(f){if(!f)return;const dxf=/\.dxf$/i.test(f.name||'');if(!dxf&&!/^image\//.test(f.type))return toast('이미지(JPG·PNG) 또는 DXF 파일을 올려 주세요');const inp=$(dxf?'fDxf':'fImg'),dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;inp.dispatchEvent(new Event('change'))}
+['dragenter','dragover'].forEach(t=>$('view').addEventListener(t,e=>{e.preventDefault();$('view').classList.add('drag')}));
+['dragleave','drop'].forEach(t=>$('view').addEventListener(t,e=>{e.preventDefault();$('view').classList.remove('drag')}));
+$('view').addEventListener('drop',e=>feed(e.dataTransfer?.files?.[0]));
+document.addEventListener('paste',e=>{if(location.hash!=='#plan'||e.target.closest?.('input,textarea'))return;const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){const f=it.getAsFile();feed(new File([f],'붙여넣은 도면.png',{type:f.type}))}});
 
 /* ================= 화면 ================= */
 function renderProjects(){$('pSel').innerHTML=Object.values(ST.ps).sort((a,b)=>b.at-a.at).map(p=>`<option value="${p.id}" ${p.id===ST.cur?'selected':''}>${esc(p.name)}</option>`).join('');
