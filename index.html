@@ -71,7 +71,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.
 <h3>시나리오 내역</h3><div class="row"><button id="qCsv">세 시나리오 CSV 내려받기</button><a class="btn" href="#plan">도면으로 정밀 견적 →</a></div><div class="scroll"><table id="qTab" class="stack"></table></div>
 <p class="note">개략 범위입니다. 수량은 전용면적에서 비율로 추정했고(벽 = 실 면적 × 2.4, 창 = 전용 × 0.24 등), 단가는 단가표를 따릅니다. 실제 공사비는 현장 확인과 업체 견적으로 확정하세요.</p></section>
 <section id="plan"><h2 id="planT">도면</h2>
-<div class="tools" id="tools"><label class="btn pri">도면 이미지 올리기<input type="file" id="fImg" accept="image/*" hidden></label><label class="btn">DXF 올리기<input type="file" id="fDxf" accept=".dxf" hidden></label><button id="bAI" hidden>AI 자동 인식</button><button id="bUndo" hidden>가져오기 되돌리기</button>
+<div class="tools" id="tools"><label class="btn pri">도면 이미지 올리기<input type="file" id="fImg" accept="image/*" hidden></label><label class="btn">DXF 올리기<input type="file" id="fDxf" accept=".dxf" hidden></label><button id="bAuto" hidden>자동으로 방 찾기</button><button id="bAI" hidden>AI 자동 인식</button><button id="bUndo" hidden>가져오기 되돌리기</button>
 <button data-t="sel">선택</button><button data-t="scale">① 축척</button><button data-t="room">② 방</button><button data-t="poly">②′ ㄱ자 방</button><button data-t="win">③ 창</button><button data-t="door">④ 문</button><button id="hUndo" aria-label="되돌리기 (Ctrl+Z)" title="되돌리기 (Ctrl+Z)">↶</button><button id="hRedo" aria-label="다시 (Ctrl+Y)" title="다시 (Ctrl+Y)">↷</button>
 <button data-z="-1" aria-label="축소">－</button><button data-z="1" aria-label="확대">＋</button></div>
 <div class="g2"><div><div class="view" id="view"><div class="stage" id="stage"><img id="img" alt="평면도"><svg id="svg"></svg></div><div class="empty" id="empty"><b style="display:block;font-size:18px;color:#1b2a33;margin-bottom:6px">평면도를 올려 주세요</b>
@@ -352,10 +352,10 @@ $('fImg').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
  for(let i=0;i<6;i++){cv.width=Math.round(w*m);cv.height=Math.round(h*m);const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(bmp,0,0,cv.width,cv.height);url=cv.toDataURL('image/jpeg',qv);if(url.length<190000)break;qv=Math.max(.5,qv-.1);m*=.85}
  const p=P(),hadScale=p.scale&&p.iw;if(hadScale)p.scale=p.scale*p.iw/cv.width;const kx=p.iw?cv.width/p.iw:1;
  if(p.iw){p.rooms.forEach(r=>{r.x*=kx;r.y*=kx;r.w*=kx;r.h*=kx});p.wins.forEach(w=>{w.x1*=kx;w.y1*=kx;w.x2*=kx;w.y2*=kx});p.doors.forEach(d=>{d.x*=kx;d.y*=kx})}
- p.img=url;p.iw=cv.width;p.ih=cv.height;save();refresh();setTool('scale');toast('도면을 올렸습니다. 축척을 맞춰 주세요')}catch(err){toast('이미지를 읽지 못했습니다')}};
+ p.img=url;p.iw=cv.width;p.ih=cv.height;save();refresh();setTool('scale');toast('도면을 올렸습니다');if(!p.rooms.length)autoRooms(f).then(()=>{if(!p.scale)toast('방을 찾았습니다. ① 축척을 맞춰 주세요')}).catch(()=>{})}catch(err){toast('이미지를 읽지 못했습니다')}};
 
 /* ================= 실 종류 추정·되돌리기 ================= */
-function guessType(n){n=String(n||'');const T=[[/욕실|화장실|bath|wc|toilet/i,'욕실'],[/거실|living/i,'거실'],[/실외기/i,'실외기실'],[/발코니|베란다|balcony|veranda/i,'발코니'],[/다용도|세탁|utility|laundry/i,'다용도실'],[/주방|식당|식사|부엌|kitchen|dining/i,'주방/식당'],[/드레스|팬트리|창고|수납|dress|pantry|closet|storage/i,'드레스룸·팬트리'],[/현관|entr/i,'현관'],[/복도|홀|hall|corridor/i,'복도'],[/침실|안방|방|bed|room/i,'침실']];for(const [re,t] of T)if(re.test(n))return t;return'기타'}
+function guessType(n){n=String(n||'');const T=[[/욕실|화장실|bath|wc|toilet/i,'욕실'],[/거실|living/i,'거실'],[/실외기/i,'실외기실'],[/발코니|베란다|balcony|veranda/i,'발코니'],[/다용도|세탁|utility|laundry/i,'다용도실'],[/주방|식당|식사|부엌|kitchen|dining/i,'주방/식당'],[/드레스|스룸|팬트리|창고|수납|dress|pantry|closet|storage/i,'드레스룸·팬트리'],[/현관|entr/i,'현관'],[/복도|홀|hall|corridor/i,'복도'],[/침실|안방|방|bed|room/i,'침실']];for(const [re,t] of T)if(re.test(n))return t;return'기타'}
 let UNDO=null;const snap=p=>({rooms:p.rooms,wins:p.wins,doors:p.doors,scale:p.scale});
 function setUndo(p){UNDO={id:p.id,...JSON.parse(JSON.stringify(snap(p)))};$('bUndo').hidden=false}
 $('bUndo').onclick=()=>{const p=P();if(!UNDO||UNDO.id!==p.id)return;Object.assign(p,{rooms:UNDO.rooms,wins:UNDO.wins,doors:UNDO.doors,scale:UNDO.scale});UNDO=null;$('bUndo').hidden=true;sel=null;save();refresh();toast('가져오기 전으로 되돌렸습니다')};
@@ -484,6 +484,58 @@ $('bAI').onclick=async()=>{const p=P();if(!SAMPLE||!p.img)return;if(aiCtl){aiCtl
   $('panel').innerHTML=`<b>AI 자동 인식</b><p class="note">${esc(m)}</p>`;if(['not_granted','sampling_disabled','images_unavailable','not_declared'].includes(e?.code)){SAMPLE=null;$('bAI').hidden=true}}
  finally{aiCtl=null;$('bAI').textContent='AI 자동 인식'}};
 
+/* ================= 자동으로 방 찾기 (AI 없이: 벽으로 둘러싸인 칸 + 한글 글자 인식) ================= */
+let TESS=null;
+const loadTess=()=>TESS||(TESS=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{TESS=null;no(new Error('글자 인식 모듈을 불러오지 못했습니다'))};document.head.appendChild(s)}));
+async function ocrWords(url,msg,tw){const T=await loadTess();
+ const w=await T.createWorker('kor',1,{langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/kor@1.0.0/4.0.0_best_int',logger:m=>{if(m.status==='recognizing text')msg(`글자 읽는 중 ${Math.round((m.progress||0)*100)}%`);else if(m.status)msg('글자 인식 준비 중… (처음 한 번 약 5MB를 받습니다)')}});
+ try{await w.setParameters({tessedit_pageseg_mode:'11'});const im=new Image();im.src=url;await im.decode();const sc=Math.min(2,2400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.4)';g.drawImage(im,0,0,c.width,c.height);
+  const r=await w.recognize(c,{},{blocks:true});const out=[];
+  (r.data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(pg=>(pg.lines||[]).forEach(l=>(l.words||[]).forEach(wd=>out.push({t:wd.text,b:wd.bbox,c:wd.confidence})))));
+  if(!out.length&&r.data.words)r.data.words.forEach(wd=>out.push({t:wd.text,b:wd.bbox,c:wd.confidence}));const f=(tw||im.width)/im.width/sc;return out.filter(o=>o.c>=40).map(o=>({...o,b:{x0:o.b.x0*f,y0:o.b.y0*f,x1:o.b.x1*f,y1:o.b.y1*f}}))}finally{w.terminate()}}
+function mergeWords(ws){const o=[];ws.filter(w=>/[가-힣]/.test(w.t)).sort((a,b)=>a.cy-b.cy||a.cx-b.cx).forEach(w=>{const l=o.find(l=>Math.abs(l.cy-w.cy)<8&&w.b.x0*1-l.x1<18&&w.b.x0>=l.x0-2);if(l){l.t+=w.t;l.x1=w.b.x1;l.cx=(l.cx+w.cx)/2}else{const v=o.find(v=>Math.abs(v.cx-w.cx)<22&&w.cy-v.cy>0&&w.cy-v.cy<26&&v.t.length<=3);if(v){v.t+=w.t;v.cy=(v.cy+w.cy)/2}else o.push({...w,x0:w.b.x0,x1:w.b.x1})}});return o}
+const ROOMWORD=/침실|안방|방|거실|주방|부엌|식당|욕실|화장실|발코니|베란다|현관|드레스|팬트리|창고|다용도|실외기|복도|홀|룸|세탁|보일러/;
+async function autoRooms(src){const p=P();if(!p.img)return;const el=$('panel'),msg=t=>{el.innerHTML=`<b>자동으로 방 찾기</b><p class="note">${esc(t)}</p>`};
+ msg('도면을 살펴보는 중…');await new Promise(r=>setTimeout(r,30));
+ /* 1) 작업용 크기로 줄여서 그림 */
+ const im=new Image();im.src=p.img;await im.decode();const kf=Math.min(1,900/Math.max(im.width,im.height)),W=Math.round(im.width*kf),H=Math.round(im.height*kf);
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(im,0,0,W,H);const px=cx.getImageData(0,0,W,H).data;
+ /* 2) 글자 인식 (실패해도 계속) */
+ let words=[];try{const ou=src?URL.createObjectURL(src):p.img;words=(await ocrWords(ou,msg,p.iw)).filter(w=>w.t&&w.t.trim()).map(w=>({...w,t:w.t.replace(/[^가-힣A-Za-z0-9·/()]/g,''),cx:(w.b.x0+w.b.x1)/2*kf,cy:(w.b.y0+w.b.y1)/2*kf}))}catch(e){msg('글자 인식 없이 칸만 찾습니다… ('+(e.message||'오류')+')')}
+ msg('벽으로 둘러싸인 칸을 찾는 중…');await new Promise(r=>setTimeout(r,30));
+ /* 3) 벽 = 어두운 선. 글자 상자 안은 지움 (글자가 칸을 막지 않게) */
+ const lum=new Uint8Array(W*H);for(let i=0;i<W*H;i++)lum[i]=(px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11)|0;
+ let thr=100,dk=0;for(let i=0;i<W*H;i++)if(lum[i]<thr)dk++;if(dk/(W*H)<.01)thr=140;
+ const free=new Uint8Array(W*H);for(let i=0;i<W*H;i++)free[i]=lum[i]<thr?0:1;
+ words.forEach(w=>{const x0=Math.max(0,Math.floor(w.b.x0*kf)-2),x1=Math.min(W-1,Math.ceil(w.b.x1*kf)+2),y0=Math.max(0,Math.floor(w.b.y0*kf)-2),y1=Math.min(H-1,Math.ceil(w.b.y1*kf)+2);if((x1-x0)*(y1-y0)>W*H*.02)return;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)free[y*W+x]=1});
+ /* 4) 문 틈을 닫고 칸 나누기 */
+ const D=chamfer(free,W,H),R=Math.max(3,Math.round(p.scale?450/(p.scale/kf):Math.max(W,H)*.028)),lab=new Int32Array(W*H).fill(-1),comps=[],st=new Int32Array(W*H);
+ /* 건물 윤곽: 바깥에서 들어오되 벽 가까이(Rc)는 못 지나가게 → 옅은 회색 창 틈으로 새지 않게 막음 */
+ const Rc=Math.max(R*2,Math.round(p.scale?1600/(p.scale/kf):Math.max(W,H)*.1)),out=new Uint8Array(W*H);{let sp=0;const push=i=>{if(out[i])return;const x=i%W,y=(i/W)|0,nearEdge=x<3||y<3||x>=W-3||y>=H-3;if(D[i]>Rc||(nearEdge&&free[i])){out[i]=1;st[sp++]=i}};
+  for(let x=0;x<W;x++){push(x);push((H-1)*W+x)}for(let y=0;y<H;y++){push(y*W);push(y*W+W-1)}
+  while(sp){const i=st[--sp],x=i%W;if(x>0)push(i-1);if(x<W-1)push(i+1);if(i>=W)push(i-W);if(i<W*(H-1))push(i+W)}}
+ const DO=chamfer(out.map(v=>v?0:1),W,H),inB=i=>DO[i]>Rc;
+ for(let s0=0;s0<W*H;s0++){if(lab[s0]>=0||D[s0]<=R||!inB(s0))continue;const id=comps.length,list=[];let sp=0,edge=false;st[sp++]=s0;lab[s0]=id;
+  while(sp){const i=st[--sp];list.push(i);const x=i%W,y=(i/W)|0;if(x<2||y<2||x>W-3||y>H-3)edge=true;for(const j of [i-1,i+1,i-W,i+W])if(j>=0&&j<W*H&&lab[j]<0&&D[j]>R&&inB(j)){lab[j]=id;st[sp++]=j}}comps.push({id,list,edge})}
+ const minPx=p.scale?1.0e6/((p.scale/kf)**2):W*H*.004,keep=comps.filter(c=>!c.edge&&c.list.length>8).sort((a,b)=>b.list.length-a.list.length).slice(0,40);
+ /* 5) 원래 크기로 키우고 (벽 안쪽까지), 글자로 이름 붙이기 */
+ const claim=new Int32Array(W*H).fill(-1),res=[];
+ keep.forEach(c=>{let x0=W,y0=H,x1=0,y1=0;c.list.forEach(i=>{const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y});x0=Math.max(0,x0-R-2);y0=Math.max(0,y0-R-2);x1=Math.min(W-1,x1+R+2);y1=Math.min(H-1,y1+R+2);
+  const bw=x1-x0+1,bh=y1-y0+1,reg=new Uint8Array(bw*bh);c.list.forEach(i=>{reg[(((i/W)|0)-y0)*bw+(i%W-x0)]=1});const Dr=chamfer(reg.map(v=>v?0:1),bw,bh),M=new Uint8Array(bw*bh);let cnt=0;
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const k=y*bw+x,gi=(y+y0)*W+x+x0;if(Dr[k]<=R+1&&free[gi]&&inB(gi)&&claim[gi]<0&&(lab[gi]<0||lab[gi]===c.id)){M[k]=1;claim[gi]=c.id;cnt++}}
+  if(cnt<minPx)return;
+  const inside=mergeWords(words).filter(w=>ROOMWORD.test(w.t)&&w.t.length<=10).filter(w=>{const x=Math.round(w.cx)-x0,y=Math.round(w.cy)-y0;if(x<0||y<0||x>=bw||y>=bh)return false;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<bw&&yy<bh&&M[yy*bw+xx])return true}return false});
+  const labs=[];inside.slice().sort((a,b)=>a.cy-b.cy||a.cx-b.cx).forEach(w=>{const l=labs.find(l=>Math.abs(l.cy-w.cy)<10&&Math.abs(l.cx-w.cx)<40);if(l){l.t+=w.t;l.cx=(l.cx+w.cx)/2}else labs.push({...w})});
+  const parts=labs.length>1?labs.map((l,n)=>({name:l.t,M:M.map((v,k)=>{if(!v)return 0;const x=k%bw+x0,y=((k/bw)|0)+y0;let b=0,bd=1e18;labs.forEach((q,m)=>{const d=(q.cx-x)**2+(q.cy-y)**2;if(d<bd){bd=d;b=m}});return b===n?1:0})})):[{name:labs[0]?.t||'',M}];
+  parts.forEach(pt=>{let n=0;for(const v of pt.M)n+=v;if(n<minPx*.6)return;const poly=rdp(trace(pt.M,bw,bh),1.5).map(([x,y])=>[Math.round((x+x0)/kf*10)/10,Math.round((y+y0)/kf*10)/10]);if(poly.length>=3)res.push({name:pt.name,poly,n})})});
+ if(!res.length){msg('벽으로 둘러싸인 칸을 찾지 못했습니다. 도면이 흐리거나 벽선이 끊겨 있을 수 있습니다. ② 방 도구로 직접 그려 주세요.');return}
+ /* 6) 이름 없는 칸: 가장 큰 칸은 거실, 나머지는 '실 n' (종류는 직접 고르기) */
+ const hasLiving=res.some(r=>/거실/.test(r.name));let k=0;res.sort((a,b)=>b.n-a.n).forEach(r=>{if(!r.name){if(!hasLiving&&!k){r.name='거실';k++}else r.name='실 '+(++k)}});
+ setUndo(p);pushHist(p);const named=res.filter(r=>!/^실 \d+$/.test(r.name)).length;
+ p.rooms=res.map(r=>({id:uid(),name:r.name,type:guessType(r.name),...bbox(r.poly),poly:r.poly}));sel=null;save();setTool('sel');refresh();
+ el.innerHTML=`<b>자동으로 방 찾기 완료</b><p class="note">칸 ${res.length}개를 찾았고 ${named}개는 도면 글자로 이름·종류를 정했습니다. 오른쪽 방 목록에서 '실 n'의 종류를 고르고, 잘못 잡힌 칸은 선택해 지우세요(Delete). 마음에 들지 않으면 "가져오기 되돌리기".</p>${p.scale?'':'<p class="warn">면적을 계산하려면 ① 축척을 맞춰 주세요.</p>'}`}
+$('bAuto').onclick=()=>autoRooms().catch(e=>{$('panel').innerHTML=`<b>자동으로 방 찾기</b><p class="note">${esc(e.message||'실패했습니다')}</p>`});
+
 /* ================= 끌어다 놓기·붙여넣기 ================= */
 function feed(f){if(!f)return;const dxf=/\.dxf$/i.test(f.name||'');if(!dxf&&!/^image\//.test(f.type))return toast('이미지(JPG·PNG) 또는 DXF 파일을 올려 주세요');const inp=$(dxf?'fDxf':'fImg'),dt=new DataTransfer();dt.items.add(f);inp.files=dt.files;inp.dispatchEvent(new Event('change'))}
 ['dragenter','dragover'].forEach(t=>$('view').addEventListener(t,e=>{e.preventDefault();$('view').classList.add('drag')}));
@@ -501,7 +553,7 @@ $('pSel').onchange=e=>{ST.cur=e.target.value;sel=null;save();renderAll()};
 $('bNew').onclick=()=>{const p=blankP('새 프로젝트 '+(Object.keys(ST.ps).length+1));ST.ps[p.id]=p;ST.cur=p.id;save();renderAll();location.hash='plan'};
 $('bEx').onclick=()=>{loadExample();renderAll();location.hash='plan'};
 function renderPlan(){const p=P();$('planT').textContent=p.name+' — 도면';$('img').src=p.img||'';$('img').style.display=p.img?'block':'none';$('empty').style.display=p.img?'none':'block';
- histBtns();$('bAI').hidden=!(SAMPLE&&p.img);$('bUndo').hidden=!(UNDO&&UNDO.id===p.id);
+ histBtns();$('bAuto').hidden=!p.img;$('bAI').hidden=!(SAMPLE&&p.img);$('bUndo').hidden=!(UNDO&&UNDO.id===p.id);
  if(document.activeElement!==$('ch'))$('ch').value=p.ch;hint();drawSvg();panel();lists()}
 function renderQty(){const p=P(),{q,R}=Q(p);
  if(!p.scale){$('tQty').innerHTML='<tr><td class="warn">도면에서 축척을 먼저 맞춰 주세요.</td></tr>';$('tRA').innerHTML='';return}
