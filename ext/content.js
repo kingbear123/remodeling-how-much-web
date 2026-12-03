@@ -63,6 +63,8 @@
   .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid #eef1f3}.row b{font-size:17px;white-space:nowrap}
   .row.on{background:#fbf5ee;margin:0 -12px;padding:7px 12px}.row .nm{font-weight:700}.self{color:#2f7d4f;font-size:11px}
   a.go{display:block;text-align:center;margin-top:10px;padding:9px;border-radius:10px;background:#9a6534;color:#fff;text-decoration:none;font-weight:700}
+  .plan{margin-top:10px;padding:8px 10px;border:1px solid #e3d6c7;border-radius:10px;background:#fbf8f4}.plan b{font-size:13px}
+  .pb{display:block;width:100%;margin-top:6px;padding:7px;border:1px solid #9a6534;border-radius:8px;background:#fff;color:#9a6534;font-weight:700;font-size:12px;text-align:center;cursor:pointer}
   .min{display:none}.p.c .b{display:none}.p.c{width:220px}
   </style><div class="p" id="p"><div class="h"><b>리모델링 얼마?</b><button id="c">접기</button></div><div class="b" id="b"></div></div>`;
   const $ = s => root.querySelector(s); const O = {};
@@ -87,11 +89,23 @@
       ${d.share ? '<div class="warn">지분 매각 물건: 수리비는 건물 전체 면적 기준입니다.</div>' : ''}
       ${H && q.roofT === '슬레이트' ? '<div class="warn">슬레이트(석면) 지붕: 철거는 전문업체·신고 필요, 지자체 지원 사업 확인</div>' : ''}
       <a class="go" id="go" href="#" target="_blank" rel="noopener">자세히 보기 (항목·상태·견적서) →</a>
+      <div class="plan"><b>도면으로 정밀 견적</b><div class="mut">도면을 넣으면 방·욕실·거실·주방·발코니를 자동으로 찾아 면적까지 계산합니다.</div>
+      ${planImgs().length ? `<button class="pb" id="pg">이 물건의 개황도(내부 구조도) 쓰기</button>` : '<div class="mut">이 물건에는 개황도 그림이 없습니다.</div>'}
+      <label class="pb">도면 이미지 파일 넣기<input type="file" id="pf" accept="image/*" hidden></label></div>
       <div class="mut" style="margin-top:6px">개략 범위입니다. 내부를 볼 수 없으니 사진·현장으로 확인하세요.</div>`;
     root.querySelectorAll('[data-k]').forEach(el => el.addEventListener('change', () => { const k = el.dataset.k, v = el.value; O[k] = ['area', 'year', 'hh'].includes(k) ? num(v) : v; render(); }));
     const payload = { name: [d.caseNo, d.use].filter(Boolean).join(' ') || '경매 물건', addr: d.addr, quick: q, notes: [d.structTxt && '구조: ' + d.structTxt, d.minPrice && '최저가 ' + d.minPrice.toLocaleString() + '원', d.appraisal && '감정가 ' + d.appraisal.toLocaleString() + '원'].filter(Boolean) };
-    $('#go').href = SITE + '#import=' + btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const enc = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    $('#go').href = SITE + '#import=' + enc;
+    /* 도면 이미지를 웹 사이트 도면 탭으로 보냄: 사이트를 열고, 준비 신호가 오면 그림을 건넴 */
+    const send = (blob, name) => { const w = window.open(SITE + '#importimg=' + enc, '_blank'); if (!w) { alert('팝업이 막혔습니다. 탱크옥션 팝업 허용 후 다시 눌러 주세요.'); return; }
+      const on = ev => { if (ev.origin !== new URL(SITE).origin || ev.data?.type !== 'rmq-ready') return; window.removeEventListener('message', on); w.postMessage({ type: 'rmq-image', blob, name }, new URL(SITE).origin); };
+      window.addEventListener('message', on); setTimeout(() => window.removeEventListener('message', on), 60000); };
+    const pg = $('#pg'); if (pg) pg.onclick = async () => { pg.textContent = '개황도 가져오는 중…'; try { const u = planImgs()[0]; const r = await fetch(u, { credentials: 'include' }); if (!r.ok) throw 0; send(await r.blob(), (d.caseNo || '물건') + '_개황도.jpg'); pg.textContent = '보냈습니다 — 새 창에서 방을 찾는 중'; } catch (e) { pg.textContent = '개황도를 가져오지 못했습니다'; } };
+    const pf = $('#pf'); if (pf) pf.onchange = () => { const f = pf.files[0]; if (f) send(f, f.name); pf.value = ''; };
   }
+  /* 개황도·내부 구조도 그림 (큰 원본 주소) */
+  function planImgs() { return [...document.images].filter(i => /\/FILE\/CA\//.test(i.src) && /개황도|구조도|평면|도면/.test((i.alt || '') + (i.closest('li,div')?.innerText || '').slice(0, 40))).map(i => i.src.replace('/T_', '/')).filter((v, i, a) => a.indexOf(v) === i); }
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   /* 상세 정보는 화면이 열린 뒤 불러오므로, 내용이 생길 때까지 기다렸다가 그림 */
   const safe = () => { try { if (!R) throw new Error('계산 모듈(engine.js)을 불러오지 못했습니다'); render(); } catch (e) { $('#b').innerHTML = `<p class="warn">패널 오류: ${esc(e && e.message || e)}</p><p class="mut">이 문구를 캡처해 알려주세요.</p>`; } };

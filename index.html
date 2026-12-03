@@ -498,7 +498,7 @@ const ROOMWORD=/침실|안방|방|거실|주방|부엌|식당|욕실|화장실|�
 async function autoRooms(src){const p=P();if(!p.img)return;const el=$('panel'),msg=t=>{el.innerHTML=`<b>자동으로 방 찾기</b><p class="note">${esc(t)}</p>`};
  msg('도면을 살펴보는 중…');await new Promise(r=>setTimeout(r,30));
  /* 1) 작업용 크기로 줄여서 그림 */
- const im=new Image();im.src=p.img;await im.decode();const kf=Math.min(1,900/Math.max(im.width,im.height)),W=Math.round(im.width*kf),H=Math.round(im.height*kf);
+ const im=new Image();im.src=p.img;await im.decode();const kf=Math.min(1.6,1000/Math.max(im.width,im.height)),W=Math.round(im.width*kf),H=Math.round(im.height*kf);
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(im,0,0,W,H);const px=cx.getImageData(0,0,W,H).data;
  /* 2) 글자 인식 (실패해도 계속) */
  let words=[];try{const ou=src?URL.createObjectURL(src):p.img;words=(await ocrWords(ou,msg,p.iw)).filter(w=>w.t&&w.t.trim()).map(w=>({...w,t:w.t.replace(/[^가-힣A-Za-z0-9·/()]/g,''),cx:(w.b.x0+w.b.x1)/2*kf,cy:(w.b.y0+w.b.y1)/2*kf}))}catch(e){msg('글자 인식 없이 칸만 찾습니다… ('+(e.message||'오류')+')')}
@@ -508,16 +508,25 @@ async function autoRooms(src){const p=P();if(!p.img)return;const el=$('panel'),m
  let thr=100,dk=0;for(let i=0;i<W*H;i++)if(lum[i]<thr)dk++;if(dk/(W*H)<.01)thr=140;
  const free=new Uint8Array(W*H);for(let i=0;i<W*H;i++)free[i]=lum[i]<thr?0:1;
  words.forEach(w=>{const x0=Math.max(0,Math.floor(w.b.x0*kf)-2),x1=Math.min(W-1,Math.ceil(w.b.x1*kf)+2),y0=Math.max(0,Math.floor(w.b.y0*kf)-2),y1=Math.min(H-1,Math.ceil(w.b.y1*kf)+2);if((x1-x0)*(y1-y0)>W*H*.02)return;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)free[y*W+x]=1});
+ /* 3-2) 벽이 굵게 그려진 도면이면 가는 선(가구·문 호·치수선·바닥 무늬)은 지움 */
+ {const Dd=chamfer(free.map(v=>v?0:1),W,H);let dc=0,core=0;for(let i=0;i<W*H;i++)if(!free[i]){dc++;if(Dd[i]>=2)core++}
+  if(dc&&core/dc>.2){const Dc=chamfer(Dd.map(v=>v>=2?0:1),W,H);for(let i=0;i<W*H;i++)if(!free[i]&&Dc[i]>2.5)free[i]=1}}
  /* 4) 문 틈을 닫고 칸 나누기 */
- const D=chamfer(free,W,H),R=Math.max(3,Math.round(p.scale?450/(p.scale/kf):Math.max(W,H)*.028)),lab=new Int32Array(W*H).fill(-1),comps=[],st=new Int32Array(W*H);
+ const D=chamfer(free,W,H);let R=Math.max(3,Math.round(p.scale?450/(p.scale/kf):Math.max(W,H)*.028)),lab=new Int32Array(W*H).fill(-1),comps=[],st=new Int32Array(W*H);
  /* 건물 윤곽: 바깥에서 들어오되 벽 가까이(Rc)는 못 지나가게 → 옅은 회색 창 틈으로 새지 않게 막음 */
  const Rc=Math.max(R*2,Math.round(p.scale?1600/(p.scale/kf):Math.max(W,H)*.1)),out=new Uint8Array(W*H);{let sp=0;const push=i=>{if(out[i])return;const x=i%W,y=(i/W)|0,nearEdge=x<3||y<3||x>=W-3||y>=H-3;if(D[i]>Rc||(nearEdge&&free[i])){out[i]=1;st[sp++]=i}};
   for(let x=0;x<W;x++){push(x);push((H-1)*W+x)}for(let y=0;y<H;y++){push(y*W);push(y*W+W-1)}
   while(sp){const i=st[--sp],x=i%W;if(x>0)push(i-1);if(x<W-1)push(i+1);if(i>=W)push(i-W);if(i<W*(H-1))push(i+W)}}
  const DO=chamfer(out.map(v=>v?0:1),W,H),inB=i=>DO[i]>Rc;
+ /* 4-2) 축척 자동: 도면의 치수 숫자(예: 12000, 3000+3000+4600+3800)를 건물 폭·높이와 맞춰 봄 */
+ let sAuto=0,sTxt='';if(!p.scale){let fx0=W,fy0=H,fx1=0,fy1=0,fa=0;for(let i=0;i<W*H;i++)if(inB(i)){fa++;const x=i%W,y=(i/W)|0;if(x<fx0)fx0=x;if(x>fx1)fx1=x;if(y<fy0)fy0=y;if(y>fy1)fy1=y}
+  const nums=words.map(w=>({n:+w.t.replace(/[^0-9]/g,''),cx:w.cx,cy:w.cy,raw:w.t})).filter(o=>/^[0-9,]{3,6}$/.test(o.raw)&&o.n>=600&&o.n<=60000),cand=nums.map(o=>({n:o.n,chain:0}));
+  const used=new Set();nums.forEach((a,i)=>{if(used.has(i))return;const g=nums.filter((b,j)=>Math.abs(b.cy-a.cy)<7);if(g.length>1){g.forEach(b=>used.add(nums.indexOf(b)));cand.push({n:g.reduce((t,b)=>t+b.n,0),chain:1})}});
+  const fw=fx1-fx0,fh=fy1-fy0;let best=null;cand.forEach(c=>[fw,fh].forEach(side=>{if(side<50)return;const sc=c.n/side,area=fa*sc*sc/1e6,long=Math.max(fw,fh)*sc;if(area<35||area>500||long<6000)return;if(!c.chain&&side!==Math.max(fw,fh))return;const sc2=c.n/(side===fw?fh:fw);if(!best||c.n>best.n)best={n:c.n,sc,chain:c.chain}}));
+  if(best){sAuto=best.sc;sTxt=`축척은 도면 치수 ${best.n.toLocaleString()}mm${best.chain?' (치수 합)':''}를 건물 외곽 길이로 보고 자동으로 맞췄습니다. 실제 치수와 다르면 ① 축척으로 다시 맞추세요.`;R=Math.max(3,Math.round(450/sAuto))}}
  for(let s0=0;s0<W*H;s0++){if(lab[s0]>=0||D[s0]<=R||!inB(s0))continue;const id=comps.length,list=[];let sp=0,edge=false;st[sp++]=s0;lab[s0]=id;
   while(sp){const i=st[--sp];list.push(i);const x=i%W,y=(i/W)|0;if(x<2||y<2||x>W-3||y>H-3)edge=true;for(const j of [i-1,i+1,i-W,i+W])if(j>=0&&j<W*H&&lab[j]<0&&D[j]>R&&inB(j)){lab[j]=id;st[sp++]=j}}comps.push({id,list,edge})}
- const minPx=p.scale?1.0e6/((p.scale/kf)**2):W*H*.004,keep=comps.filter(c=>!c.edge&&c.list.length>8).sort((a,b)=>b.list.length-a.list.length).slice(0,40);
+ const S_=p.scale?p.scale/kf:sAuto,minPx=S_?1.0e6/(S_**2):W*H*.004,keep=comps.filter(c=>!c.edge&&c.list.length>8).sort((a,b)=>b.list.length-a.list.length).slice(0,40);
  /* 5) 원래 크기로 키우고 (벽 안쪽까지), 글자로 이름 붙이기 */
  const claim=new Int32Array(W*H).fill(-1),res=[];
  keep.forEach(c=>{let x0=W,y0=H,x1=0,y1=0;c.list.forEach(i=>{const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y});x0=Math.max(0,x0-R-2);y0=Math.max(0,y0-R-2);x1=Math.min(W-1,x1+R+2);y1=Math.min(H-1,y1+R+2);
@@ -531,9 +540,9 @@ async function autoRooms(src){const p=P();if(!p.img)return;const el=$('panel'),m
  if(!res.length){msg('벽으로 둘러싸인 칸을 찾지 못했습니다. 도면이 흐리거나 벽선이 끊겨 있을 수 있습니다. ② 방 도구로 직접 그려 주세요.');return}
  /* 6) 이름 없는 칸: 가장 큰 칸은 거실, 나머지는 '실 n' (종류는 직접 고르기) */
  const hasLiving=res.some(r=>/거실/.test(r.name));let k=0;res.sort((a,b)=>b.n-a.n).forEach(r=>{if(!r.name){if(!hasLiving&&!k){r.name='거실';k++}else r.name='실 '+(++k)}});
- setUndo(p);pushHist(p);const named=res.filter(r=>!/^실 \d+$/.test(r.name)).length;
+ setUndo(p);pushHist(p);if(!p.scale&&sAuto)p.scale=sAuto*kf;const named=res.filter(r=>!/^실 \d+$/.test(r.name)).length;
  p.rooms=res.map(r=>({id:uid(),name:r.name,type:guessType(r.name),...bbox(r.poly),poly:r.poly}));sel=null;save();setTool('sel');refresh();
- el.innerHTML=`<b>자동으로 방 찾기 완료</b><p class="note">칸 ${res.length}개를 찾았고 ${named}개는 도면 글자로 이름·종류를 정했습니다. 오른쪽 방 목록에서 '실 n'의 종류를 고르고, 잘못 잡힌 칸은 선택해 지우세요(Delete). 마음에 들지 않으면 "가져오기 되돌리기".</p>${p.scale?'':'<p class="warn">면적을 계산하려면 ① 축척을 맞춰 주세요.</p>'}`}
+ el.innerHTML=`<b>자동으로 방 찾기 완료</b><p class="note">칸 ${res.length}개를 찾았고 ${named}개는 도면 글자로 이름·종류를 정했습니다. 오른쪽 방 목록에서 '실 n'의 종류를 고르고, 잘못 잡힌 칸은 선택해 지우세요(Delete). 마음에 들지 않으면 "가져오기 되돌리기".</p>${sTxt?`<p class="note">${esc(sTxt)}</p>`:''}${p.scale?'':'<p class="warn">면적을 계산하려면 ① 축척을 맞춰 주세요.</p>'}`}
 $('bAuto').onclick=()=>autoRooms().catch(e=>{$('panel').innerHTML=`<b>자동으로 방 찾기</b><p class="note">${esc(e.message||'실패했습니다')}</p>`});
 
 /* ================= 끌어다 놓기·붙여넣기 ================= */
@@ -810,9 +819,12 @@ function refresh(){renderPlan();renderProjects()}
 function renderAll(){ensure();renderProjects();renderQuick();renderPlan();renderQty();renderEst();renderRfq();renderQuote();renderBook()}
 function route(){const h=location.hash.slice(1),t=TABS.includes(h)?h:'projects';TABS.forEach(x=>$(x).classList.toggle('on',x===t));$('nav').querySelectorAll('a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+t));
  ({projects:renderProjects,quick:renderQuick,plan:renderPlan,qty:renderQty,estimate:renderEst,rfq:renderRfq,quote:renderQuote,prices:renderBook})[t]();window.scrollTo(0,0)}
-function importHash(){const h=location.hash;if(!h.startsWith('#import='))return false;try{const b=h.slice(8).replace(/-/g,'+').replace(/_/g,'/'),j=JSON.parse(decodeURIComponent(escape(atob(b))));
+function importHash(){const h=location.hash,wi=h.startsWith('#importimg=');if(!h.startsWith('#import=')&&!wi)return false;try{const b=h.slice(wi?11:8).replace(/-/g,'+').replace(/_/g,'/'),j=JSON.parse(decodeURIComponent(escape(atob(b))));
  const p=blankP(String(j.name||'경매 물건').slice(0,60));p.quick={...QDEF,...(j.quick||{}),cond:{},notes:Array.isArray(j.notes)?j.notes.map(x=>String(x).slice(0,160)).slice(0,10):[]};['kind','heat','struct','roofT','floor','ext','extF'].forEach(k=>{if(p.quick[k]!=null)p.quick[k]=String(p.quick[k])});
- p.info={site:String(j.addr||'').slice(0,120)};p.qinfo={site:String(j.addr||'').slice(0,120),title:p.name};ST.ps[p.id]=p;ST.cur=p.id;save();history.replaceState(null,'','#quick');toast('물건 정보를 가져왔습니다');return true}catch(e){toast('물건 정보를 읽지 못했습니다');history.replaceState(null,'','#quick');return true}}
+ p.info={site:String(j.addr||'').slice(0,120)};p.qinfo={site:String(j.addr||'').slice(0,120),title:p.name};ST.ps[p.id]=p;ST.cur=p.id;save();history.replaceState(null,'','#quick');toast('물건 정보를 가져왔습니다');
+ if(wi&&window.opener){const onMsg=e=>{let ok=false;try{ok=/(^|\.)tankauction\.com$/.test(new URL(e.origin).hostname)}catch(_){}if(!ok||e.data?.type!=='rmq-image')return;removeEventListener('message',onMsg);const bl=e.data.blob;location.hash='plan';setTimeout(()=>feed(new File([bl],e.data.name||'도면.jpg',{type:bl.type||'image/jpeg'})),300)};
+  addEventListener('message',onMsg);try{window.opener.postMessage({type:'rmq-ready'},'*')}catch(_){}toast('도면 이미지를 받는 중…')}
+ return true}catch(e){toast('물건 정보를 읽지 못했습니다');history.replaceState(null,'','#quick');return true}}
 addEventListener('hashchange',()=>{if(importHash())renderAll();route()});importHash();ensure();renderAll();setTool('sel');route();
 }
 </script></body></html>
