@@ -9,12 +9,16 @@
   function cellAfter(re) { const th = [...document.querySelectorAll('th,td')].find(c => re.test(c.textContent.trim())); return th?.nextElementSibling?.textContent.replace(/\s+/g, ' ').trim() || ''; }
   function read() {
     const t = document.body.innerText, d = {};
+    /* 화면 폭에 따라 글자 배치가 바뀌므로, 지도 틀 주소에 담긴 값(용도·면적·감정가·최저가·주소)을 먼저 씀 */
+    let P = null; try { const f = [...document.querySelectorAll('iframe')].find(x => /environmentMap|catNm=/.test(x.src)); if (f) P = new URL(f.src).searchParams; } catch (e) {}
+    const pv = k => (P && P.get(k)) || '';
     d.caseNo = (document.title.match(/(\d{4}타경\d+(\(\d+\))?)/) || [])[1] || (t.match(/\d{4}타경\d+/) || [])[0] || '';
-    d.use = ((t.match(/\d+계\s*\([^)]*\)\s*\n([^\n]+)/) || [])[1] || cellAfter(/^물건용도$/) || '').replace(/\(.*$/, '').trim();
-    d.addr = ((t.match(/\n([^\n]{6,120}?)\s+주소복사/) || [])[1] || '').trim();
-    d.appraisal = num((t.match(/감정가\s*[\t ]*([\d,]{5,})/) || [])[1]);
-    d.minPrice = num((t.match(/최저가\s*[\t ]*([\d,]{5,})/) || [])[1]);
-    d.area = num(cellAfter(/^건물면적$/));
+    d.use = (pv('catNm') || (t.match(/\d+계\s*\([^)]*\)\s*\n([^\n]+)/) || [])[1] || cellAfter(/^물건용도$/) || '').replace(/\(.*$/, '').trim();
+    d.addr = (pv('regnAdrs') || pv('sgdr') || (t.match(/\n([^\n]{6,120}?)\s+주소복사/) || [])[1] || '').trim();
+    d.appraisal = num(pv('apslAmt')) || num((t.match(/감정가\s*([\d,]{5,})/) || [])[1]);
+    d.minPrice = num(pv('minbAmt')) || num((t.match(/최저가\s*(?:\(\d+%\)\s*)?([\d,]{5,})/) || [])[1]);
+    d.area = num(pv('bldgSqm')) || num((t.match(/건물면적\s*(?:전체\s*)?([\d.,]+)\s*㎡/) || [])[1]) || num(cellAfter(/^건물면적$/));
+    d.share = /지분\s*[\d.]+\s*㎡/.test(t);
     d.areaNow = num((t.match(/현황\s*면적은\s*([\d.]+)\s*㎡/) || [])[1]);
     d.gfa = num(cellAfter(/^연면적$/));
     const ap = cellAfter(/^사용승인일자$/), y1 = (ap.match(/(19|20)\d{2}/) || [])[0], y2 = (t.match(/사용승인일\s*:\s*((19|20)\d{2})/) || [])[1], y3 = (t.match(/보존등기일\s*:\s*((19|20)\d{2})/) || [])[1];
@@ -75,6 +79,7 @@
       ${['min', 'cheap', 'std', 'full'].map(k => { const o = out[k], t = o.T.tot, [a, b] = R.QBAND[k], sv = t - o.selfTot;
         return `<div class="row${k === 'cheap' ? ' on' : ''}"><div><span class="nm">${R.QSC[k][0]}</span> <span class="mut">${man(t * a)}~${man(t * b)}</span>${sv > 5e4 ? `<div class="self">셀프 시 약 ${man(o.selfTot)}</div>` : ''}</div><b>${man(t)} 원</b></div>`; }).join('')}
       ${d.minPrice || d.appraisal ? `<div class="mut" style="margin-top:6px">${d.minPrice ? '최저가 ' + man(d.minPrice) : '감정가 ' + man(d.appraisal)} 대비 가성비 수리비 ${Math.round(out.cheap.T.tot / (d.minPrice || d.appraisal) * 100)}%</div>` : ''}
+      ${d.share ? '<div class="warn">지분 매각 물건: 수리비는 건물 전체 면적 기준입니다.</div>' : ''}
       ${H && q.roofT === '슬레이트' ? '<div class="warn">슬레이트(석면) 지붕: 철거는 전문업체·신고 필요, 지자체 지원 사업 확인</div>' : ''}
       <a class="go" id="go" href="#" target="_blank" rel="noopener">자세히 보기 (항목·상태·견적서) →</a>
       <div class="mut" style="margin-top:6px">개략 범위입니다. 내부를 볼 수 없으니 사진·현장으로 확인하세요.</div>`;
