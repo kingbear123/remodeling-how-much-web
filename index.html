@@ -72,7 +72,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.
 <p class="note">개략 범위입니다. 수량은 전용면적에서 비율로 추정했고(벽 = 실 면적 × 2.4, 창 = 전용 × 0.24 등), 단가는 단가표를 따릅니다. 실제 공사비는 현장 확인과 업체 견적으로 확정하세요.</p></section>
 <section id="plan"><h2 id="planT">도면</h2>
 <div class="tools" id="tools"><label class="btn pri">도면 이미지 올리기<input type="file" id="fImg" accept="image/*" multiple hidden></label><label class="btn" id="lAdd" hidden>도면 추가<input type="file" id="fAdd" accept="image/*" multiple hidden></label><label class="btn">DXF 올리기<input type="file" id="fDxf" accept=".dxf" hidden></label><button id="bAuto" hidden>자동으로 방 찾기</button><button id="bAI" hidden>AI 자동 인식</button><button id="bUndo" hidden>가져오기 되돌리기</button>
-<button data-t="sel">선택</button><button data-t="scale">① 축척</button><button data-t="room">② 방</button><button data-t="poly">②′ ㄱ자 방</button><button data-t="win">③ 창</button><button data-t="door">④ 문</button><button id="hUndo" aria-label="되돌리기 (Ctrl+Z)" title="되돌리기 (Ctrl+Z)">↶</button><button id="hRedo" aria-label="다시 (Ctrl+Y)" title="다시 (Ctrl+Y)">↷</button>
+<button data-t="sel">선택</button><button data-t="scale">① 축척</button><button data-t="click" title="방 안쪽을 한 번 누르면 벽을 따라 채움">클릭으로 방</button><button data-t="room">② 방</button><button data-t="poly">②′ ㄱ자 방</button><button data-t="win">③ 창</button><button data-t="door">④ 문</button><button id="hUndo" aria-label="되돌리기 (Ctrl+Z)" title="되돌리기 (Ctrl+Z)">↶</button><button id="hRedo" aria-label="다시 (Ctrl+Y)" title="다시 (Ctrl+Y)">↷</button>
 <button data-z="-1" aria-label="축소">－</button><button data-z="1" aria-label="확대">＋</button></div>
 <div class="g2"><div><div class="view" id="view"><div class="stage" id="stage"><img id="img" alt="평면도"><svg id="svg"></svg></div><div class="empty" id="empty"><b style="display:block;font-size:18px;color:#1b2a33;margin-bottom:6px">평면도를 올려 주세요</b>
 <span>탱크옥션 '개황도(내부 구조도)'·네이버 평면도 캡처·휴대폰 사진(JPG·PNG), 또는 캐드 DXF 파일</span>
@@ -265,7 +265,7 @@ function sn(v,arr,tol){let b=v,bd=tol;arr.forEach(a=>{const d=Math.abs(a-v);if(d
 const tolOf=()=>{const p=P(),b=svg.getBoundingClientRect();return 8*p.iw/Math.max(1,b.width)};
 function setTool(t){tool=t;scalePts=t==='scale'?[]:null;polyPts=t==='poly'?[]:null;drag=null;ed=null;$('tools').querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));stage.classList.toggle('draw',t!=='sel');hint();drawSvg();panel()}
 function hint(){const p=P(),H={sel:'항목을 끌어서 옮기고, 선택한 항목의 네모 손잡이를 끌어 크기를 바꿉니다. 키보드: Delete 지우기 · 화살표 1px 이동(Shift 10px) · Ctrl+Z 되돌리기 · Ctrl+Y 다시 · Esc 선택 해제. Alt를 누르고 끌면 맞춤이 꺼집니다.',
- scale:'치수가 적힌 선의 양 끝을 차례로 누르세요 (가능하면 가장 긴 치수). 그다음 실제 길이를 넣습니다.',room:'방의 한쪽 모서리에서 반대쪽 모서리까지 끌어서 사각형을 그립니다. 다른 방 모서리에 자동으로 붙습니다.',
+ scale:'치수가 적힌 선의 양 끝을 차례로 누르세요 (가능하면 가장 긴 치수). 그다음 실제 길이를 넣습니다.',click:'방 안쪽 빈 곳을 한 번 누르면 벽을 따라 방이 채워집니다(문 열림 자리 포함). 오른쪽에서 종류를 고르세요. 욕실을 고르면 욕조·세면대·변기를 빼지 않고 벽까지 다시 채웁니다. 이미 채운 방을 누르면 그 방이 선택됩니다.',room:'방의 한쪽 모서리에서 반대쪽 모서리까지 끌어서 사각형을 그립니다. 다른 방 모서리에 자동으로 붙습니다.',
  poly:'ㄱ자·ㄷ자 방: 모서리를 차례로 누르고, 첫 점을 다시 누르거나 두 번 누르면(또는 Enter) 닫힙니다. 선은 가로·세로로 맞춰집니다. Esc 취소.',
  win:'창이 있는 벽을 따라 창 한쪽 끝에서 다른 끝까지 끕니다.',door:'문이 있는 자리를 누릅니다. 종류는 오른쪽에서 바꿉니다.'};
  $('hint').innerHTML=(p.img&&!p.scale&&tool!=='scale'?'<span class="warn">먼저 ① 축척을 맞춰 주세요. 축척이 없으면 면적을 계산할 수 없습니다.</span> ':'')+esc(H[tool])}
@@ -292,6 +292,7 @@ svg.addEventListener('pointerdown',e=>{const p=P();if(!p.img)return;const q=pt(e
  if(tool==='sel'){const hd=e.target.closest('[data-h]'),g=e.target.closest('[data-k]');
   if(hd&&sel){const o=find();if(o){ed={mode:'h',h:hd.dataset.h,a:q,o:JSON.parse(JSON.stringify(o)),obj:o,moved:false};svg.setPointerCapture(e.pointerId);return}}
   sel=g?{k:g.dataset.k,id:g.dataset.id}:null;const o=find();if(o){ed={mode:'m',a:q,o:JSON.parse(JSON.stringify(o)),obj:o,moved:false};svg.setPointerCapture(e.pointerId)}drawSvg();panel();lists();return}
+ if(tool==='click'){clickFill(q);return}
  if(tool==='scale'){if(scalePts.length>=2)scalePts=[];scalePts.push(q);drawSvg();panel();return}
  if(tool==='poly'){let c=polyPts.length?orth(polyPts.at(-1),q):q;c=sp(c,e);if(polyPts.length>=3){const f=polyPts[0];if(Math.hypot(c.x-f.x,c.y-f.y)<tolOf()*1.5)return finishPoly()}polyPts.push(c);drawSvg();return}
  if(tool==='door'){pushHist(p);const d={id:uid(),x:q.x,y:q.y,type:'실내문'};p.doors.push(d);sel={k:'d',id:d.id};save();refresh();return}
@@ -332,12 +333,13 @@ function panel(){const p=P(),el=$('panel');
   if(n===2){$('sOk').onclick=()=>{const L=num($('sLen').value);if(!L)return toast('길이를 mm로 넣어 주세요');const d=Math.hypot(scalePts[1].x-scalePts[0].x,scalePts[1].y-scalePts[0].y);pushHist(p);p.scale=L/d;save();toast('축척을 맞췄습니다');setTool('room');refresh()};$('sLen').focus()}return}
  const o=find();if(!o){el.innerHTML=`<b>${p.img?'도면 편집':'도면 올리기'}</b><p class="note">${p.img?'도구를 고르고 도면 위에 그리세요. 선택 도구로 항목을 누르면 여기서 고칩니다.':'왼쪽 칸이나 위의 "도면 이미지 올리기"로 평면도를 넣으세요. 도면 없이 금액만 보려면 "빠른 수리비" 탭을 쓰세요.'}</p>`+(p.scale?`<p class="note">축척 1px = ${r2(p.scale)} mm</p>`:'');return}
  const s=p.scale||0,opt=(L,v)=>Object.keys(L).map(k=>`<option ${k===v?'selected':''}>${esc(k)}</option>`).join('');
- if(sel.k==='r')el.innerHTML=`<b>방</b><div class="row"><label style="flex:1">이름<input id="oName" value="${esc(o.name)}"></label><label style="flex:1">종류<select id="oType">${opt(TYPES,o.type)}</select></label></div>
+ if(sel.k==='r')el.innerHTML=`<b>방</b><div class="chips" id="qtChips" style="margin:6px 0">${QTYPE.map(t=>`<button class="${o.type===t?'on':''}" data-qt="${esc(t)}" style="min-height:34px;padding:4px 10px;font-size:13px">${esc(t)}</button>`).join('')}</div><div class="row"><label style="flex:1">이름<input id="oName" value="${esc(o.name)}"></label><label style="flex:1">종류<select id="oType">${opt(TYPES,o.type)}</select></label></div>
   ${o.poly?`<p class="note">다각형 실 · 꼭짓점 손잡이를 끌어 모양을 바꿉니다 · ${s?r2(geom(o,s).A)+'㎡, 둘레 '+r2(geom(o,s).Pm)+'m':''}</p>`:`<div class="row"><label>가로 mm<input class="num" id="oW" inputmode="numeric" value="${s?Math.round(o.w*s):''}"></label><label>세로 mm<input class="num" id="oH" inputmode="numeric" value="${s?Math.round(o.h*s):''}"></label><span class="note">${s?r2(o.w*o.h*s*s/1e6)+'㎡':''}</span></div>`}<div class="row"><button id="oCopy">복제</button><button class="del" id="oDel">지우기 (Delete)</button></div>`;
  if(sel.k==='w')el.innerHTML=`<b>창</b><div class="row"><label style="flex:1">종류<select id="oKind">${opt(WK,o.kind)}</select></label></div><div class="row"><label>폭 mm<input class="num" id="oWo" inputmode="numeric" value="${esc(o.wo??(s?Math.round(Math.hypot(o.x2-o.x1,o.y2-o.y1)*s):''))}"></label><label>높이 mm<input class="num" id="oHh" inputmode="numeric" value="${esc(o.h)}"></label><label>창대 mm<input class="num" id="oSill" inputmode="numeric" value="${esc(o.sill)}"></label></div><p class="note">높이·창대는 기본값(가정)입니다. 실측하면 고쳐 주세요.</p><div class="row"><button id="oCopy">복제</button><button class="del" id="oDel">지우기 (Delete)</button></div>`;
  if(sel.k==='d')el.innerHTML=`<b>문</b><div class="row"><label style="flex:1">종류<select id="oDt">${opt(DK,o.type)}</select></label><label>폭 mm<input class="num" id="oDw" inputmode="numeric" value="${esc(o.w??DK[o.type].w)}"></label></div><div class="row"><button id="oCopy">복제</button><button class="del" id="oDel">지우기 (Delete)</button></div>`;
  const on=(id,f)=>{const e=$(id);if(!e)return;e.addEventListener('focus',()=>pushHist(p));e.addEventListener(e.tagName==='SELECT'?'change':'input',()=>{f(e.value);save();drawSvg();lists()})};
- on('oName',v=>o.name=v);on('oType',v=>{o.type=v;const n=p.rooms.filter(r=>r.type===v&&r!==o).length+1;if(/^(침실|거실|주방|욕실|발코니|현관|복도|드레스룸|다용도실|실외기실|기타|방)\b/.test(o.name)||!o.name)o.name=v.split(/[\/·]/)[0]+(['침실','욕실','발코니'].includes(v)?' '+n:'');$('oName').value=o.name});
+ const qc=$('qtChips');if(qc)qc.onclick=e=>{const t=e.target.closest('[data-qt]')?.dataset.qt;if(t)cfSetType(o,t)};
+ on('oName',v=>o.name=v);on('oType',v=>{if(v==='욕실'||o.type==='욕실'){cfSetType(o,v);return}o.type=v;const n=p.rooms.filter(r=>r.type===v&&r!==o).length+1;if(/^(침실|거실|주방|욕실|발코니|현관|복도|드레스룸|다용도실|실외기실|기타|방)\b/.test(o.name)||!o.name)o.name=v.split(/[\/·]/)[0]+(['침실','욕실','발코니'].includes(v)?' '+n:'');$('oName').value=o.name});
  on('oW',v=>{const x=num(v);if(x&&s)o.w=x/s});on('oH',v=>{const x=num(v);if(x&&s)o.h=x/s});on('oKind',v=>o.kind=v);on('oWo',v=>o.wo=v);on('oHh',v=>o.h=v);on('oSill',v=>o.sill=v);on('oDt',v=>{o.type=v;o.w=DK[v].w;$('oDw').value=o.w});on('oDw',v=>o.w=v);
  $('oDel').onclick=delSel;const cp=$('oCopy');if(cp)cp.onclick=()=>{pushHist(p);const c=JSON.parse(JSON.stringify(o)),d=15*p.iw/900;c.id=uid();if(sel.k==='w'){c.x1+=d;c.x2+=d;c.y1+=d;c.y2+=d}else{c.x+=d;c.y+=d;if(c.poly)c.poly=c.poly.map(([x,y])=>[x+d,y+d])}if(c.name)c.name+=' 복사';(sel.k==='r'?p.rooms:sel.k==='w'?p.wins:p.doors).push(c);sel={k:sel.k,id:c.id};save();refresh()}}
 function lists(){const p=P(),s=p.scale||0,c=(k,id)=>sel?.k===k&&sel.id===id?' class="sel"':'';
@@ -565,6 +567,66 @@ async function autoRooms(src,place){const p=P();if(!p.img)return;const PK=place?
  const nr=res.map(r=>({id:uid(),name:r.name,type:guessType(r.name.replace(/^도면\d+ /,'')),...bbox(r.poly),poly:r.poly}));p.rooms=place?.append?p.rooms.concat(nr):nr;if(place){save();return{n:res.length,named,sTxt}}sel=null;save();setTool('sel');refresh();
  el.innerHTML=`<b>자동으로 방 찾기 완료</b><p class="note">칸 ${res.length}개를 찾았고 ${named}개는 도면 글자로 이름·종류를 정했습니다. 오른쪽 방 목록에서 '실 n'의 종류를 고르고, 잘못 잡힌 칸은 선택해 지우세요(Delete). 마음에 들지 않으면 "가져오기 되돌리기".</p>${sTxt?`<p class="note">${esc(sTxt)}</p>`:''}${p.scale?'':'<p class="warn">면적을 계산하려면 ① 축척을 맞춰 주세요.</p>'}`}
 $('bAuto').onclick=()=>autoRooms().catch(e=>{$('panel').innerHTML=`<b>자동으로 방 찾기</b><p class="note">${esc(e.message||'실패했습니다')}</p>`});
+
+/* ================= 클릭으로 방 채우기 (샘플 도면으로 시험한 방식) ================= */
+let CFP=null,CFKEY='';
+async function cfGet(p){const key=p.id+':'+p.iw+':'+p.img.length;if(CFP&&CFKEY===key)return CFP;const im=new Image();im.src=p.img;await im.decode();CFP=cfPrep(im);CFKEY=key;return CFP}
+function cfPrep(img){const w0=img.width,h0=img.height,c0=document.createElement('canvas');c0.width=w0;c0.height=h0;const g=c0.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);const px=g.getImageData(0,0,w0,h0).data,lum=new Uint8Array(w0*h0);
+ for(let i=0;i<w0*h0;i++)lum[i]=(px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11)|0;let light=0;for(let i=0;i<w0*h0;i++)if(lum[i]<215)light++;
+ const line=light/(w0*h0)<.25,thr=line?236:70,ink0=new Uint8Array(w0*h0);
+ let mx=null;if(!line){const r=3,t=new Uint8Array(w0*h0);mx=new Uint8Array(w0*h0);for(let y=0;y<h0;y++)for(let x=0;x<w0;x++){let m=0;for(let k=Math.max(0,x-r);k<=Math.min(w0-1,x+r);k++)m=Math.max(m,lum[y*w0+k]);t[y*w0+x]=m}
+  for(let y=0;y<h0;y++)for(let x=0;x<w0;x++){let m=0;for(let k=Math.max(0,y-r);k<=Math.min(h0-1,y+r);k++)m=Math.max(m,t[k*w0+x]);mx[y*w0+x]=m}}
+ for(let i=0;i<w0*h0;i++)ink0[i]=lum[i]<thr||(mx&&lum[i]<215&&mx[i]-lum[i]>75)?1:0;
+ /* 작업 크기: 작은 그림은 키우고(가는 선 유지), 큰 그림은 줄임(선은 칸 안에 하나라도 있으면 남김) */
+ const up=Math.min(6,Math.sqrt(1.4e6/(w0*h0))),W=Math.max(1,Math.round(w0*up)),H=Math.max(1,Math.round(h0*up)),free=new Uint8Array(W*H),soft=new Uint8Array(W*H),rgb=new Uint8Array(W*H*3),inkS=new Uint8Array(W*H);
+ for(let y=0;y<H;y++){const sy0=Math.min(h0-1,(y/up)|0),sy1=Math.max(sy0,Math.min(h0-1,Math.ceil((y+1)/up)-1));for(let x=0;x<W;x++){const sx0=Math.min(w0-1,(x/up)|0),sx1=Math.max(sx0,Math.min(w0-1,Math.ceil((x+1)/up)-1));
+  let ink=0,sft=1;for(let yy=sy0;yy<=sy1;yy++)for(let xx=sx0;xx<=sx1;xx++){const j=yy*w0+xx;if(ink0[j])ink=1;if(!line&&lum[j]<thr)sft=0}const j=sy0*w0+sx0,o=y*W+x;
+  free[o]=ink?0:1;soft[o]=sft;inkS[o]=ink;rgb[o*3]=px[j*4];rgb[o*3+1]=px[j*4+1];rgb[o*3+2]=px[j*4+2]}}
+ const hardA=new Uint8Array(W*H);for(let i=0;i<W*H;i++)hardA[i]=line?(free[i]?0:1):(soft[i]?0:1);
+ const tk=Math.max(2,up*1.2),Dd=chamfer(hardA,W,H),core=new Uint8Array(W*H);for(let i=0;i<W*H;i++)core[i]=Dd[i]>=tk?0:1;const Dc=chamfer(core,W,H),thick=new Uint8Array(W*H);for(let i=0;i<W*H;i++)thick[i]=hardA[i]&&Dc[i]<=tk+1?1:0;
+ const comp=new Int32Array(W*H).fill(-1),csz=[],cedge=[],cbox=[],stk=new Int32Array(W*H);for(let s0=0;s0<W*H;s0++){if(comp[s0]>=0||!free[s0])continue;const id=csz.length;let sp=0,n=0,e=0,a=W,b=H,c2=0,d2=0;stk[sp++]=s0;comp[s0]=id;
+  while(sp){const i=stk[--sp];n++;const x=i%W,y=(i/W)|0;if(x<1||y<1||x>W-2||y>H-2)e=1;if(x<a)a=x;if(x>c2)c2=x;if(y<b)b=y;if(y>d2)d2=y;for(const j of [i-1,i+1,i-W,i+W])if(j>=0&&j<W*H&&comp[j]<0&&free[j]){comp[j]=id;stk[sp++]=j}}csz.push(n);cedge.push(e);cbox.push([a,b,c2,d2])}
+ return{W,H,up,free,soft,rgb,inkS,thick,comp,csz,cedge,cbox,D:chamfer(free,W,H),line,thr}}
+function cfFill0(P,x0,y0){const {W,H,free,soft,D}=P,unit=Math.max(W,H)/1000,st=new Int32Array(W*H),cands=[];
+ for(const r0 of [1,2,3,4,6,8,11,15,20,26,33,40]){const R=Math.max(1,r0*unit);let s=-1,bd=1e9;
+  for(let dy=-Math.ceil(2*R+3);dy<=2*R+3;dy++)for(let dx=-Math.ceil(2*R+3);dx<=2*R+3;dx++){const x=Math.round(x0+dx),y=Math.round(y0+dy);if(x<0||y<0||x>=W||y>=H)continue;const i=y*W+x;if(D[i]>R&&dx*dx+dy*dy<bd){bd=dx*dx+dy*dy;s=i}}
+  if(s<0)continue;const lab=new Uint8Array(W*H);let sp=0,n=0,edge=false;st[sp++]=s;lab[s]=1;
+  while(sp){const i=st[--sp];n++;const x=i%W,y=(i/W)|0;if(x<1||y<1||x>W-2||y>H-2)edge=true;for(const j of [i-1,i+1,i-W,i+W])if(j>=0&&j<W*H&&!lab[j]&&D[j]>R){lab[j]=1;st[sp++]=j}}
+  if(edge||n>W*H*.5||n<W*H*.0015)continue;
+  const Dc=chamfer(lab.map(v=>v?0:1),W,H),M=new Uint8Array(W*H);let cnt=0;for(let i=0;i<W*H;i++)if(Dc[i]<=R+1&&(P.line?free[i]:soft[i])){M[i]=1;cnt++}
+  cands.push({M,cnt,R:+R.toFixed(1)});if(cands.length>=6)break}
+ if(!cands.length)return null;let best=0,ratio=1;for(let i=1;i<cands.length;i++){const r=cands[i-1].cnt/cands[i].cnt;if(r>ratio&&r>1.6){ratio=r;best=i}}
+ const res=cands[best];
+ if(!P.line&&res.R>=6*unit){const {rgb,inkS}=P,acc=[0,0,0];let n=0;for(let i=0;i<W*H;i++)if(res.M[i]&&!inkS[i]){acc[0]+=rgb[i*3];acc[1]+=rgb[i*3+1];acc[2]+=rgb[i*3+2];n++}
+  if(n){const c=acc.map(v=>v/n),near=i=>Math.abs(rgb[i*3]-c[0])+Math.abs(rgb[i*3+1]-c[1])+Math.abs(rgb[i*3+2]-c[2])<55,M=new Uint8Array(W*H),stk=[],hop=new Uint8Array(W*H);let cnt=0;
+   for(let i=0;i<W*H;i++)if(res.M[i]&&!inkS[i]&&near(i)){M[i]=1;stk.push(i)}
+   while(stk.length){const i=stk.pop();cnt++;const x=i%W;for(const j of [x>0?i-1:-1,x<W-1?i+1:-1,i-W,i+W]){if(j<0||j>=W*H||M[j]||!soft[j])continue;if(near(j)){M[j]=1;stk.push(j)}else if(inkS[j]&&hop[i]<6){M[j]=1;hop[j]=hop[i]+1;stk.push(j)}}}
+   if(cnt>res.cnt&&cnt<W*H*.3)return{M,cnt,R:res.R}}}
+ return res}
+function cfRect(P,A){const {W,H}=P,hard=i=>P.thick[i];let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<W*H;i++)if(A.M[i]){const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+ const ch=(x,a,b)=>{let h=0;for(let y=a;y<=b;y++)if(hard(y*W+x))h++;return h/(b-a+1)},rh=(y,a,b)=>{let h=0;for(let x=a;x<=b;x++)if(hard(y*W+x))h++;return h/(b-a+1)},T=.2;let L=1,R=1,U=1,D=1;
+ while(L||R||U||D){if(L){if(x0>0&&ch(x0-1,y0,y1)<T)x0--;else L=0}if(R){if(x1<W-1&&ch(x1+1,y0,y1)<T)x1++;else R=0}if(U){if(y0>0&&rh(y0-1,x0,x1)<T)y0--;else U=0}if(D){if(y1<H-1&&rh(y1+1,x0,x1)<T)y1++;else D=0}}
+ const M=new Uint8Array(W*H);let n=0;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x;if(!hard(i)){M[i]=1;n++}}return n<A.cnt*3?{M,cnt:n,R:A.R}:A}
+function cfDoors(P,A){const {W,H,comp,csz,cedge,cbox}=P,seen=new Set(),M=A.M.slice();let n=A.cnt;
+ for(let i=0;i<W*H;i++){if(!A.M[i])continue;const x=i%W,y=(i/W)|0;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=W||yy>=H)continue;const c=comp[yy*W+xx];if(c<0||seen.has(c))continue;seen.add(c);
+  const [a,b,c2,d2]=cbox[c],bw=c2-a+1,bh=d2-b+1,fr=csz[c]/(bw*bh),as=bw/bh;
+  if(!cedge[c]&&csz[c]<A.cnt*.35&&fr>.55&&fr<.92&&as>.55&&as<1.8&&csz[c]>W*H*.0004){for(let k=0;k<W*H;k++)if(comp[k]===c&&!M[k]){M[k]=1;n++}}}}
+ return n>A.cnt?{...A,M,cnt:n}:A}
+/* 클릭점(도면 px) → 방 다각형(도면 px) */
+function cfRoom(P,x,y,type){let A=cfFill0(P,x*P.up,y*P.up);if(!A)return null;A=cfDoors(P,A);if(type==='욕실')A=cfRect(P,A);
+ const poly=rdp(trace(A.M,P.W,P.H),1.2).map(([a,b])=>[Math.round(a/P.up*10)/10,Math.round(b/P.up*10)/10]);return poly.length>=3?poly:null}
+const QTYPE=['침실','거실','주방/식당','욕실','현관','발코니','드레스룸·팬트리','복도','다용도실','실외기실','기타'];
+function autoName(p,t,self){if(t==='기타')return '실 '+(p.rooms.length);const base=t.split(/[\/·]/)[0];const n=p.rooms.filter(r=>r!==self&&r.type===t).length;return ['침실','욕실','발코니'].includes(t)?base+' '+(n+1):(n?base+' '+(n+1):base)}
+async function clickFill(q){const p=P(),hit=p.rooms.find(r=>r.poly?pip([q.x,q.y],r.poly):(q.x>=r.x&&q.x<=r.x+r.w&&q.y>=r.y&&q.y<=r.y+r.h));
+ if(hit){sel={k:'r',id:hit.id};drawSvg();panel();lists();return}
+ $('panel').innerHTML='<b>방 찾는 중…</b><p class="note">벽을 따라 채우고 있습니다.</p>';await new Promise(r=>setTimeout(r,20));
+ try{const P0=await cfGet(p),poly=cfRoom(P0,q.x,q.y,'');if(!poly){$('panel').innerHTML='<b>클릭으로 방</b><p class="note">이 자리에서는 벽으로 둘러싸인 칸을 찾지 못했습니다. 방 안쪽 빈 곳을 눌러 보거나 ② 방으로 직접 그려 주세요.</p>';return}
+  pushHist(p);const r={id:uid(),name:'',type:'기타',...bbox(poly),poly,seed:[q.x,q.y]};r.name='실 '+(p.rooms.length+1);p.rooms.push(r);sel={k:'r',id:r.id};save();drawSvg();panel();lists()}
+ catch(e){$('panel').innerHTML='<b>클릭으로 방</b><p class="note">도면을 읽지 못했습니다.</p>'}}
+async function cfSetType(o,t){const p=P();pushHist(p);const was=o.type;o.type=t;if(/^실 \d+$/.test(o.name)||!o.name||o.name.startsWith(was.split(/[\/·]/)[0]))o.name=autoName(p,t,o);
+ /* 욕실로 바꾸면 욕조·세면대·변기를 무시하고 벽까지 다시 채움 */
+ if((t==='욕실'||was==='욕실')&&o.seed&&p.img){try{const P0=await cfGet(p),poly=cfRoom(P0,o.seed[0],o.seed[1],t);if(poly){o.poly=poly;Object.assign(o,bbox(poly))}}catch(e){}}
+ save();drawSvg();panel();lists()}
 
 /* ================= 끌어다 놓기·붙여넣기 ================= */
 function feed(list){const arr=[].concat(list||[]).filter(Boolean);if(!arr.length)return;const dx=arr.find(f=>/\.dxf$/i.test(f.name||''));if(dx){const dt=new DataTransfer();dt.items.add(dx);$('fDxf').files=dt.files;$('fDxf').dispatchEvent(new Event('change'));return}handleImgs(arr,false)}
