@@ -39,7 +39,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.
 .side{display:grid;gap:12px}.side .card{padding:12px}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .steps a{display:block;text-decoration:none;color:inherit;background:var(--paper);border-radius:12px;padding:12px}.steps b{display:block}.steps span{font-size:13px;color:var(--mute)}
-.chips{display:flex;gap:6px;flex-wrap:wrap}.chips label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:5px 12px;font-size:14px;cursor:pointer}.chips label:has(input:checked){border-color:var(--oak);background:color-mix(in srgb,var(--oak) 12%,transparent)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chatlog{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}.chatlog .cme{align-self:flex-end;background:var(--oak);color:#fff;border-radius:12px 12px 2px 12px;padding:6px 10px;max-width:85%}.chatlog .cbot{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-radius:12px 12px 12px 2px;padding:6px 10px;max-width:92%;font-size:14px}.chips label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:20px;padding:5px 12px;font-size:14px;cursor:pointer}.chips label:has(input:checked){border-color:var(--oak);background:color-mix(in srgb,var(--oak) 12%,transparent)}
 .chips input{width:18px;height:18px}
 .doc{background:#fff;color:#1b2a33;border:1px solid var(--line);border-radius:10px;padding:22px;font-size:14px}.doc h1{font-size:21px;margin:0}.doc h2{font-size:15px;margin:16px 0 6px;border-bottom:2px solid #1b2a33}.doc td,.doc th{border:1px solid #b9c2c8;color:#1b2a33;padding:4px 6px}.doc th{background:#eef1f3}
 .scroll{overflow-x:auto}.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}.toast.on{opacity:1}
@@ -92,6 +92,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.
 <div class="card"><b>공사 범위</b><div class="row" id="preset"></div><div class="chips" id="cats"></div>
 <b style="display:block;margin-top:10px">등급</b><div class="row" id="grade"></div>
 <div class="row"><label>관리·이윤 %<input class="num" id="rMg" inputmode="decimal"></label><label>예비비 %<input class="num" id="rCt" inputmode="decimal"></label></div></div></div>
+<div class="card" id="chatBox" style="margin:12px 0"><b>말로 견적 고치기</b><p class="note">하고 싶은 것을 말하듯이 적으면 견적에 바로 반영합니다. 여러 개는 쉼표로 이어 쓰세요. 금액은 그 항목 전체 금액으로 보고, "개당 5만원"처럼 쓰면 단가로 넣습니다.</p><div id="chatLog" class="chatlog"></div><div class="row"><input id="chatIn" placeholder="예: 도배 추가, 현관 중문 넣어줘, 보일러 빼줘" style="flex:1;min-width:200px" aria-label="견적 고칠 내용"><button id="chatGo">보내기</button></div><div class="chips" id="chatEx" style="margin-top:6px"></div></div>
 <div class="row"><button id="bCsv">견적 CSV 내려받기</button><button id="bClr">수량·단가 수정 지우기</button><button id="bAdd">+ 항목 추가</button></div>
 <div class="scroll"><table id="tEst" class="stack"></table></div>
 <p class="note">근거: A 표준시장단가(2025 상반기, 2026 보정), C 업체·플랫폼 게시가, D 추정(업체 견적 필수), 단가표에서 고친 단가는 그 메모. 수량을 고친 칸은 초록색입니다.</p>
@@ -523,7 +524,7 @@ function cleanName(t){const pun=/[()·/\[\]]/.test(t);t=String(t||'').replace(/[
  if(m.length>1){const f=m.filter(x=>!/^(안방|방\d?)$/.test(x));if(f.length)m=f}const plain=!pun&&/^[가-힣]{1,7}\d?$/.test(t);
  if(m.every(x=>/주방|부엌|식당/.test(x)))return plain&&/^(주방|부엌)/.test(t)?t:(m.length>1?'주방/식당':m[0]);if(m.length===1&&plain)return t;return m[0]}
 const ROOMWORD=/침실|안방|방|거실|주방|부엌|식당|욕실|화장실|발코니|베란다|현관|드레스|팬트리|창고|다용도|실외기|복도|홀|룸|세탁|보일러/;
-async function autoRooms(src,place){const p=P();if(!p.img)return;const PK=place?place.k:1,el=$('panel'),msg=t=>{el.innerHTML=`<b>자동으로 방 찾기</b><p class="note">${esc(t)}</p>`},tick=()=>new Promise(r=>setTimeout(r,0));
+async function autoRooms(src,place){const p=P();if(!p.img)return;const PK=place?place.k:1,el=$('panel'),msg=t=>{el.innerHTML=`<b>자동으로 방 찾기</b><p class="note">${esc(t)}</p>`},tick=()=>new Promise(r=>{if(document.hidden){const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0)}else setTimeout(r,0)});
  msg('도면을 살펴보는 중…');await tick();
  /* 1) 클릭 채우기와 같은 엔진 준비 */
  const im=new Image();im.src=place&&src?URL.createObjectURL(src):p.img;await im.decode();const PP=place?cfPrep(im):await cfGet(p),{W,H,up}=PP;
@@ -544,9 +545,11 @@ async function autoRooms(src,place){const p=P();if(!p.img)return;const PK=place?
  const tryAt=(x,y,name)=>{const xi=Math.round(x*up),yi=Math.round(y*up);if(xi<0||yi<0||xi>=W||yi>=H)return;if(covered[yi*W+xi]&&!name)return;
   let A=cfFill0(PP,x*up,y*up);if(!A)return;let ov=0;for(let i=0;i<W*H;i++)if(A.M[i]&&covered[i])ov++;
   if(ov>A.cnt*.3){/* 이미 찾은 칸 안의 이름이면 그 칸 이름만 바꿈 */if(name){const r=res.find(r=>r.M[yi*W+xi]&&!r.name);if(r){r.name=name;r.type=guessType(name)}}return}
-  A=cfDoors(PP,A);const t=guessType(name||'');if(t==='욕실')A=cfRect(PP,A);
+  A=cfDoors(PP,A);let t=guessType(name||'');if(t==='욕실')A=cfRect(PP,A);
   let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<W*H;i++)if(A.M[i]){const xx=i%W,yy=(i/W)|0;if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;if(yy>y1)y1=yy}
   const bw=x1-x0+1,bh=y1-y0+1,asp=bw/bh,fr=A.cnt/(bw*bh);if(!name&&(asp>5||asp<.2||fr<.35))return;if(!name&&(asp>1.9||asp<.53)&&nearDim([x0,y0,x1,y1]))return;if(!name&&FB){const cx=(x0+x1)/2,cy=(y0+y1)/2,mx=(FB[2]-FB[0])*.02,my=(FB[3]-FB[1])*.02;if(cx<FB[0]-mx||cx>FB[2]+mx||cy<FB[1]-my||cy>FB[3]+my)return}   /* 치수선 사이 같은 가늘고 긴 칸·빈 틀은 버림 */
+  /* 이름이 없어도 변기·세면대·욕조 같은 기구가 2개 이상 갇혀 있는 작은 칸은 욕실로 보고 벽까지 채움 */
+  if(!name){const b=bathLook(PP,A);if(isBath(PP,b)){A=b.R;t='욕실'}}
   for(let i=0;i<W*H;i++)if(A.M[i])covered[i]=1;res.push({name,type:t,M:A.M,n:A.cnt,bx:[x0,y0,x1,y1]})};
  for(let i=0;i<labels.length;i++){msg(`이름 있는 칸 찾는 중… ${i+1}/${labels.length}`);await tick();tryAt(labels[i].cx,labels[i].cy,labels[i].t)}
  const step=Math.max(8,Math.round(Math.max(W,H)/18));let k=0;
@@ -554,7 +557,7 @@ async function autoRooms(src,place){const p=P();if(!p.img)return;const PK=place?
  if(!res.length){if(place)return{n:0};msg('벽으로 둘러싸인 칸을 찾지 못했습니다. "클릭으로 방"으로 방 안쪽을 눌러 주세요.');return}
  /* 4) 다각형으로 (작업 px → 도면 px → 합친 화면 px) */
  const rooms=res.map(r=>({name:r.name,type:r.type,n:r.n,poly:rdp(trace(r.M,W,H),1.2).map(([a,b])=>[Math.round((a/up*PK+(place?place.ox:0))*10)/10,Math.round((b/up*PK+(place?place.oy:0))*10)/10])})).filter(r=>r.poly.length>=3);
- const hasLiving=rooms.some(r=>/거실/.test(r.name));let kk=0,lv=hasLiving;rooms.sort((a,b)=>b.n-a.n).forEach(r=>{if(!r.name){if(!lv){r.name='거실';r.type='거실';lv=true}else{r.name='실 '+(++kk);r.type='기타'}}});
+ const hasLiving=rooms.some(r=>/거실/.test(r.name));let kk=0,lv=hasLiving;rooms.sort((a,b)=>b.n-a.n).forEach(r=>{if(!r.name&&r.type==='욕실'){r.name='욕실'}else if(!r.name){if(!lv){r.name='거실';r.type='거실';lv=true}else{r.name='실 '+(++kk);r.type='기타'}}});
  if(place?.tag)rooms.forEach(r=>r.name=place.tag+' '+r.name);
  /* 5) 축척 자동: 도면의 치수 숫자를 찾은 방들의 전체 폭·높이와 맞춰 봄 */
  let sTxt='';if(!p.scale){let fx0=1e9,fy0=1e9,fx1=0,fy1=0,fa=0;res.forEach(r=>{fa+=r.n});rooms.forEach(r=>r.poly.forEach(([a,b])=>{a=(a-(place?place.ox:0))/PK;b=(b-(place?place.oy:0))/PK;if(a<fx0)fx0=a;if(a>fx1)fx1=a;if(b<fy0)fy0=b;if(b>fy1)fy1=b}));
@@ -613,8 +616,15 @@ function cfDoors(P,A){const {W,H,comp,csz,cedge,cbox}=P,seen=new Set(),M=A.M.sli
   const [a,b,c2,d2]=cbox[c],bw=c2-a+1,bh=d2-b+1,fr=csz[c]/(bw*bh),as=bw/bh;
   if(!cedge[c]&&csz[c]<A.cnt*.35&&fr>.55&&fr<.92&&as>.55&&as<1.8&&csz[c]>W*H*.0004){for(let k=0;k<W*H;k++)if(comp[k]===c&&!M[k]){M[k]=1;n++}}}}
  return n>A.cnt?{...A,M,cnt:n}:A}
+/* 욕실 같아 보이는지: 칸을 벽까지 네모로 넓혔을 때 그 안에 갇힌 기구 모양(변기·세면대·욕조 안쪽)이 몇 개인지 */
+function bathLook(P,A){const {W,H,comp,csz,cedge,cbox}=P,R=cfRect(P,A);if(R===A)return{n:0,nr:0,k:1,ra:0};let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<W*H;i++)if(R.M[i]){const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+ const ra=(x1-x0+1)*(y1-y0+1),seen=new Set();let n=0,nr=0;
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*W+x,c=comp[i];if(c<0||seen.has(c)||A.M[i])continue;seen.add(c);const [a,b,c2,d2]=cbox[c];
+  if(cedge[c]||a<x0-2||b<y0-2||c2>x1+2||d2>y1+2||csz[c]<ra*.004||csz[c]>ra*.35)continue;const bw=c2-a+1,bh=d2-b+1,fr=csz[c]/(bw*bh),as=bw/bh;n++;if(fr>.6&&fr<.86&&as>.45&&as<2.2)nr++}
+ return{n,nr,k:R.cnt/A.cnt,ra,R}}
 /* 클릭점(도면 px) → 방 다각형(도면 px) */
-function cfRoom(P,x,y,type){let A=cfFill0(P,x*P.up,y*P.up);if(!A)return null;A=cfDoors(P,A);if(type==='욕실')A=cfRect(P,A);
+let CF_T='';function isBath(P,b){return b.n>=2&&(b.nr>=1||b.n>=3)&&b.k>=1.2&&b.ra<P.W*P.H*.06}
+function cfRoom(P,x,y,type){let A=cfFill0(P,x*P.up,y*P.up);if(!A)return null;A=cfDoors(P,A);CF_T=type;if(type==='욕실')A=cfRect(P,A);else if(!type){const b=bathLook(P,A);if(isBath(P,b)){A=b.R;CF_T='욕실'}}
  const poly=rdp(trace(A.M,P.W,P.H),1.2).map(([a,b])=>[Math.round(a/P.up*10)/10,Math.round(b/P.up*10)/10]);return poly.length>=3?poly:null}
 const QTYPE=['침실','거실','주방/식당','욕실','현관','발코니','드레스룸·팬트리','복도','다용도실','실외기실','기타'];
 function autoName(p,t,self){if(t==='기타')return '실 '+(p.rooms.length);const base=t.split(/[\/·]/)[0];const n=p.rooms.filter(r=>r!==self&&r.type===t).length;return ['침실','욕실','발코니'].includes(t)?base+' '+(n+1):(n?base+' '+(n+1):base)}
@@ -622,7 +632,7 @@ async function clickFill(q){const p=P(),hit=p.rooms.find(r=>r.poly?pip([q.x,q.y]
  if(hit){sel={k:'r',id:hit.id};drawSvg();panel();lists();return}
  $('panel').innerHTML='<b>방 찾는 중…</b><p class="note">벽을 따라 채우고 있습니다.</p>';await new Promise(r=>setTimeout(r,20));
  try{const P0=await cfGet(p),poly=cfRoom(P0,q.x,q.y,'');if(!poly){$('panel').innerHTML='<b>클릭으로 방</b><p class="note">이 자리에서는 벽으로 둘러싸인 칸을 찾지 못했습니다. 방 안쪽 빈 곳을 눌러 보거나 ② 방으로 직접 그려 주세요.</p>';return}
-  pushHist(p);const r={id:uid(),name:'',type:'기타',...bbox(poly),poly,seed:[q.x,q.y]};r.name='실 '+(p.rooms.length+1);p.rooms.push(r);sel={k:'r',id:r.id};save();drawSvg();panel();lists()}
+  pushHist(p);const bt=CF_T==='욕실',r={id:uid(),name:'',type:bt?'욕실':'기타',...bbox(poly),poly,seed:[q.x,q.y]};r.name=bt?autoName(p,'욕실',r):'실 '+(p.rooms.length+1);if(bt)toast('변기·세면대가 보여 욕실로 정했습니다');p.rooms.push(r);sel={k:'r',id:r.id};save();drawSvg();panel();lists()}
  catch(e){$('panel').innerHTML='<b>클릭으로 방</b><p class="note">도면을 읽지 못했습니다.</p>'}}
 async function cfSetType(o,t){const p=P();pushHist(p);const was=o.type;o.type=t;if(/^실 \d+$/.test(o.name)||!o.name||o.name.startsWith(was.split(/[\/·]/)[0]))o.name=autoName(p,t,o);
  /* 욕실로 바꾸면 욕조·세면대·변기를 무시하고 벽까지 다시 채움 */
@@ -654,7 +664,7 @@ function renderQty(){const p=P(),{q,R}=Q(p);
  $('tRA').innerHTML='<thead><tr><th>실</th><th>종류</th><th class=n>㎡</th><th class=n>둘레 m</th></tr></thead>'+R.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.type)}</td><td class=n>${r2(r.A)}</td><td class=n>${r2(r.Pm)}</td></tr>`).join('')}
 $('tQty').addEventListener('input',e=>{const k=e.target.dataset.qo;if(!k)return;const p=P();if(e.target.value==='')delete p.qo[k];else p.qo[k]=e.target.value;e.target.classList.toggle('set',e.target.value!=='');save()});
 $('tQty').addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.closest('#tQty'))renderQty()},0));
-function renderEst(){renderVen();const p=P(),L=lines(p),T=totals(p,L);$('eT').textContent=p.name+' — '+(p.preset||'직접 선택')+' · '+GR[p.grade];
+function renderEst(){renderVen();renderChat();const p=P(),L=lines(p),T=totals(p,L);$('eT').textContent=p.name+' — '+(p.preset||'직접 선택')+' · '+GR[p.grade];
  $('eTot').innerHTML=p.scale?won(T.tot)+'<small> 원</small>':'<span class="warn" style="font-size:20px">축척을 먼저 맞춰 주세요</span>';
  $('eKv').innerHTML=[['직접공사비',T.d],['관리·이윤',T.mg],['예비비',T.ct],['부가세 10%',T.vat]].map(([a,b])=>`<b>${a}</b><span>${won(b)}원</span>`).join('')+(p.scale?`<b>전체 ㎡당</b><span>${won(T.tot/Math.max(1,Q(p).q.gross))}원</span>`:'');
  $('preset').innerHTML=Object.keys(PRESETS).map(k=>`<button data-pr="${esc(k)}" class="${p.preset===k?'on':''}">${esc(k)}</button>`).join('');
@@ -671,6 +681,52 @@ $('estimate').addEventListener('input',e=>{const p=P(),t=e.target,d=t.dataset;if
 $('tEst').addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.closest('#tEst'))renderEst()},0));
 $('bAdd').onclick=()=>{P().extra.push({n:'',u:'식',q:1,p:0});save();renderEst()};
 $('bClr').onclick=()=>{const p=P();p.qty={};p.po={};p.off={};save();renderEst();toast('수정한 수량·단가를 지웠습니다')};
+
+/* ================= 말로 견적 고치기 (규칙 기반, 인터넷·API 키 없이 동작) ================= */
+const SYN=[[/싱크대|씽크대|싱크|주방장|부엌가구/,'kit'],[/샤시|샷시|섀시|창문|창틀/,'sash'],[/벽지|도배/,'wall'],[/장판|모노륨/,'floorvinyl'],[/강마루|원목마루|마루|바닥재/,'wood'],
+ [/화장실|욕실|욕조/,'bath'],[/보일러/,'boiler'],[/전등|조명|등기구/,'light'],[/콘센트|스위치/,'outlet'],[/현관문/,'fdoor'],[/중문/,'mdoor'],[/방문|실내문|문짝|문틀/,'idoor'],
+ [/신발장/,'shoe'],[/붙박이장|옷장/,'closet'],[/드레스룸/,'dress'],[/입주청소|청소/,'clean'],[/철거/,'demo'],[/지붕방수|옥상방수|방수/,'roofW'],[/페인트|도장/,'paint'],
+ [/수전|수도꼭지/,'faucet'],[/줄눈|실리콘/,'silicon'],[/탄성코트/,'bcoat'],[/몰딩|걸레받이/,'mold'],[/필름|시트지/,'doorfilm'],[/아일랜드|식탁/,'isl'],[/폐기물/,'waste'],
+ [/보양/,'prot'],[/분전반|두꺼비집/,'panel'],[/배선/,'wire'],[/실링팬/,'fan'],[/우물천장|간접조명/,'coffer'],[/누수/,'leak'],[/외벽/,'extPaint'],[/담장|대문/,'fence'],[/슬레이트/,'slate'],[/손잡이/,'handle'],[/방충망/,'sashFix'],[/유리/,'glass']];
+const KMUL={'억':1e8,'천만':1e7,'백만':1e6,'십만':1e5,'만':1e4,'천':1e3,'':1};
+function chatParse(raw){let t=' '+raw+' ',price=null,qty=null,unit=null,per=/당|단가/.test(raw);
+ /* 돈: 150만원, 1억 2천만원, 35,000원 */
+ t=t.replace(/(\d[\d,]*(?:\.\d+)?)\s*(억|천만|백만|십만|만|천)?\s*(원)?/g,(m,n,u,w)=>{if(!u&&!w)return m;price=(price||0)+parseFloat(n.replace(/,/g,''))*KMUL[u||''];return ' '});
+ t=t.replace(/(\d+(?:\.\d+)?)\s*(개소|개|곳|군데|대|짝|세트|식|㎡|m²|m2|제곱미터|평|미터|m)(?![a-z가-힣])/i,(m,n,u)=>{qty=parseFloat(n);unit={'곳':'개소','군데':'개소','㎡':'m2','m²':'m2','제곱미터':'m2','미터':'m'}[u]||u;if(u==='평'){qty=Math.round(qty*3.3058*10)/10;unit='m2'}return ' '});
+ const del=/빼|제외|삭제|없애|지워|안\s*해|필요\s*없/.test(t);
+ const name=t.replace(/[.,!?~'"“”]/g,' ').replace(/(추가|넣어|넣고|넣자|해\s*줘|해주세요|해 주세요|하자|해요|해|줘|으로|좀|빼고|빼줘|빼|제외|삭제|없애|지워|안\s*해|필요\s*없(어|음)?|변경|바꿔|수정|단가|개당|당|정도|짜리|전부|모두|가격|금액|비용)/g,' ').replace(/\s(을|를|은|는|이|가|도|로|에|의)\s/g,' ').replace(/\s+/g,' ').trim();
+ return{name,price,qty,unit,per,del}}
+function chatFind(name){if(!name)return null;for(const [re,id] of SYN)if(re.test(name))return DEF[id]?id:null;
+ const k=name.replace(/\s/g,''),bg=[];for(let i=0;i<k.length-1;i++)bg.push(k.slice(i,i+2));if(!bg.length)return null;let best=null,bs=0;
+ ITEMS.forEach(it=>{const s=(it[3]+it[2]+(it[1]||'')).replace(/\s/g,'');const sc=bg.filter(b=>s.includes(b)).length/bg.length;if(sc>bs){bs=sc;best=it[0]}});return bs>=.6?best:null}
+function chatSnap(p){return JSON.stringify({cats:p.cats,qty:p.qty,po:p.po,off:p.off,extra:p.extra,grade:p.grade,preset:p.preset})}
+function chatOne(p,raw){const s=raw.trim();if(!s)return'';
+ if(/되돌|취소|원래대로/.test(s)){const u=(p.chatUndo||[]).pop();if(!u)return'되돌릴 변경이 없습니다.';Object.assign(p,JSON.parse(u));return'바로 전 변경을 되돌렸습니다.'}
+ const gm=s.match(/(가성비|표준|고급)/);if(gm&&/등급|으로|로\s*$|로$/.test(s)&&!chatFind(s.replace(gm[0],'').replace(/등급|으로|로/g,'').trim())){p.grade=GR.indexOf(gm[1]);return`등급을 "${gm[1]}"(으)로 바꿨습니다.`}
+ if(/얼마|총액|합계|총공사비/.test(s)&&!/추가|넣|빼|제외|으로|로\s*$/.test(s)){const T=totals(p,lines(p));return`총공사비(부가세 포함) ${won(T.tot)}원 · 직접공사비 ${won(T.d)}원`}
+ const c=chatParse(s);if(!c.name)return'무엇을 할지 알아듣지 못했습니다. 예: "욕실 1곳 추가", "싱크대 150만원으로", "샷시 빼줘"';
+ const id=chatFind(c.name);
+ if(c.del){if(id){p.off[id]=true;return`"${DEF[id][3]}"을(를) 견적에서 뺐습니다.`}
+  const i=p.extra.findIndex(x=>x.n&&(x.n.includes(c.name)||c.name.includes(x.n)));if(i>=0){const n=p.extra[i].n;p.extra.splice(i,1);return`추가 항목 "${n}"을(를) 지웠습니다.`}
+  return`"${c.name}"에 맞는 항목을 찾지 못했습니다.`}
+ if(id){const it=DEF[id];if(it[1]&&!p.cats.includes(it[1])){p.cats.push(it[1]);p.preset='직접 선택'}delete p.off[id];
+  let L=lines(p).find(l=>l.id===id);if(c.qty!=null)p.qty[id]=c.qty;else if(!L||!(L.q>0))p.qty[id]=1;L=lines(p).find(l=>l.id===id);const q=L?L.q:1;
+  if(c.price!=null)p.po[id]=Math.round(c.per||q<=0?c.price:c.price/q);L=lines(p).find(l=>l.id===id);
+  return L?`${it[3]}: ${L.q} ${L.unit} × ${won(L.price)}원 = ${won(L.amt)}원`+(c.qty==null&&!(L.auto>0)?' (수량은 1로 넣었습니다. 다르면 "'+c.name+' 3'+L.unit+'"처럼 알려 주세요)':'')+(gm?' · 등급은 견적 전체에 한 번에 적용됩니다. 바꾸려면 "등급 '+gm[1]+'으로"라고 적어 주세요.':''):`"${it[3]}"을(를) 넣었습니다.`}
+ /* 단가표에 없는 것: 추가 항목으로 */
+ const q=c.qty??1,unit=c.unit||'식',pr=c.price==null?0:Math.round(c.per?c.price:c.price/q);p.extra.push({n:c.name,u:unit,q,p:pr,s:''});
+ return`단가표에 없어 추가 항목으로 넣었습니다: ${c.name} ${q} ${unit}`+(pr?` × ${won(pr)}원 = ${won(q*pr)}원`:' — 금액을 모릅니다. "'+c.name+' 50만원"처럼 알려 주세요.')}
+function chatSend(text){const p=P();p.chat=p.chat||[];p.chatUndo=p.chatUndo||[];const before=chatSnap(p),T0=totals(p,lines(p)).tot;
+ const parts=text.split(/\n|,|，|그리고|하고\s/).map(x=>x.trim()).filter(Boolean),out=[];
+ parts.forEach(x=>{const r=chatOne(p,x);if(r)out.push(r)});
+ if(chatSnap(p)!==before&&!/^되돌/.test(text.trim())){p.chatUndo.push(before);if(p.chatUndo.length>20)p.chatUndo.shift()}
+ const T1=totals(p,lines(p)).tot;if(T1!==T0)out.push(`총공사비 ${won(T0)}원 → ${won(T1)}원 (${T1>T0?'+':''}${won(T1-T0)}원)`);
+ p.chat.push({me:text},{bot:out.join('\n')});if(p.chat.length>40)p.chat=p.chat.slice(-40);save();renderEst()}
+function renderChat(){const p=P(),el=$('chatLog');if(!el)return;el.innerHTML=(p.chat||[]).map(m=>m.me!=null?`<div class="cme">${esc(m.me)}</div>`:`<div class="cbot">${esc(m.bot).replace(/\n/g,'<br>')}</div>`).join('')||'<div class="note">아래 칸에 하고 싶은 것을 말하듯이 적으세요.</div>';el.scrollTop=el.scrollHeight}
+$('chatGo').onclick=()=>{const v=$('chatIn').value.trim();if(!v)return;$('chatIn').value='';chatSend(v)};
+$('chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('chatGo').click()}});
+$('chatEx').innerHTML=['욕실 1곳 추가','싱크대 150만원으로','샷시 빼줘','에어컨 2대 80만원 추가','등급 가성비로','총액 얼마?','되돌려줘'].map(x=>`<button data-ex="${esc(x)}">${esc(x)}</button>`).join('');
+$('chatEx').addEventListener('click',e=>{const x=e.target.dataset.ex;if(x)chatSend(x)});
 
 /* ================= 내려받기 ================= */
 let DL=null;(async()=>{try{if(window.claude)DL=await claude.use('downloads')}catch(e){}})();
