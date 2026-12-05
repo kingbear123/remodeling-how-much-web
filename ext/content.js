@@ -90,19 +90,21 @@
       ${H && q.roofT === '슬레이트' ? '<div class="warn">슬레이트(석면) 지붕: 철거는 전문업체·신고 필요, 지자체 지원 사업 확인</div>' : ''}
       <a class="go" id="go" href="#" target="_blank" rel="noopener">자세히 보기 (항목·상태·견적서) →</a>
       <div class="plan"><b>도면으로 정밀 견적</b><div class="mut">도면을 넣으면 방·욕실·거실·주방·발코니를 자동으로 찾아 면적까지 계산합니다.</div>
-      ${planImgs().length ? `<button class="pb" id="pg">이 물건의 개황도(내부 구조도) 쓰기</button>` : '<div class="mut">이 물건에는 개황도 그림이 없습니다.</div>'}
-      <label class="pb">도면 이미지 파일 넣기<input type="file" id="pf" accept="image/*" hidden></label></div>
+      ${planImgs().length ? `<button class="pb" id="pg">이 물건의 개황도(내부 구조도) ${planImgs().length > 1 ? planImgs().length + '장 ' : ''}쓰기</button>` : '<div class="mut">이 물건에는 개황도 그림이 없습니다.</div>'}
+      <label class="pb">도면 이미지 파일 넣기 (여러 장 가능)<input type="file" id="pf" accept="image/*" multiple hidden></label></div>
       <div class="mut" style="margin-top:6px">개략 범위입니다. 내부를 볼 수 없으니 사진·현장으로 확인하세요.</div>`;
     root.querySelectorAll('[data-k]').forEach(el => el.addEventListener('change', () => { const k = el.dataset.k, v = el.value; O[k] = ['area', 'year', 'hh'].includes(k) ? num(v) : v; render(); }));
     const payload = { name: [d.caseNo, d.use].filter(Boolean).join(' ') || '경매 물건', addr: d.addr, quick: q, notes: [d.structTxt && '구조: ' + d.structTxt, d.minPrice && '최저가 ' + d.minPrice.toLocaleString() + '원', d.appraisal && '감정가 ' + d.appraisal.toLocaleString() + '원'].filter(Boolean) };
     const enc = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     $('#go').href = SITE + '#import=' + enc;
     /* 도면 이미지를 웹 사이트 도면 탭으로 보냄: 사이트를 열고, 준비 신호가 오면 그림을 건넴 */
-    const send = (blob, name) => { const w = window.open(SITE + '#importimg=' + enc, '_blank'); if (!w) { alert('팝업이 막혔습니다. 탱크옥션 팝업 허용 후 다시 눌러 주세요.'); return; }
-      const on = ev => { if (ev.origin !== new URL(SITE).origin || ev.data?.type !== 'rmq-ready') return; window.removeEventListener('message', on); w.postMessage({ type: 'rmq-image', blob, name }, new URL(SITE).origin); };
+    const send = (blobs, names) => { const w = window.open(SITE + '#importimg=' + enc, '_blank'); if (!w) { alert('팝업이 막혔습니다. 탱크옥션 팝업 허용 후 다시 눌러 주세요.'); return; }
+      const on = ev => { if (ev.origin !== new URL(SITE).origin || ev.data?.type !== 'rmq-ready') return; window.removeEventListener('message', on); w.postMessage({ type: 'rmq-image', blobs, names }, new URL(SITE).origin); };
       window.addEventListener('message', on); setTimeout(() => window.removeEventListener('message', on), 60000); };
-    const pg = $('#pg'); if (pg) pg.onclick = async () => { pg.textContent = '개황도 가져오는 중…'; try { const u = planImgs()[0]; const r = await fetch(u, { credentials: 'include' }); if (!r.ok) throw 0; send(await r.blob(), (d.caseNo || '물건') + '_개황도.jpg'); pg.textContent = '보냈습니다 — 새 창에서 방을 찾는 중'; } catch (e) { pg.textContent = '개황도를 가져오지 못했습니다'; } };
-    const pf = $('#pf'); if (pf) pf.onchange = () => { const f = pf.files[0]; if (f) send(f, f.name); pf.value = ''; };
+    const pg = $('#pg'); if (pg) pg.onclick = async () => { pg.textContent = '개황도 가져오는 중…'; try { const us = planImgs(), bl = [];
+        for (const u of us) { let r = await fetch(u, { credentials: 'include' }); if (!r.ok) r = await fetch(u.replace(/\/([A-Z]{2}-\d)/, '/T_$1'), { credentials: 'include' }); if (r.ok) bl.push(await r.blob()); }
+        if (!bl.length) throw 0; send(bl, bl.map((_, i) => (d.caseNo || '물건') + '_개황도' + (bl.length > 1 ? i + 1 : '') + '.jpg')); pg.textContent = `개황도 ${bl.length}장을 보냈습니다 — 새 창에서 방을 찾는 중`; } catch (e) { pg.textContent = '개황도를 가져오지 못했습니다'; } };
+    const pf = $('#pf'); if (pf) pf.onchange = () => { const fs = [...pf.files]; if (fs.length) send(fs, fs.map(f => f.name)); pf.value = ''; };
   }
   /* 개황도·내부 구조도 그림 (큰 원본 주소) */
   function planImgs() { return [...document.images].filter(i => /\/FILE\/CA\//.test(i.src) && /개황도|구조도|평면|도면/.test((i.alt || '') + (i.closest('li,div')?.innerText || '').slice(0, 40))).map(i => i.src.replace('/T_', '/')).filter((v, i, a) => a.indexOf(v) === i); }
